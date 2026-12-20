@@ -9,7 +9,7 @@
     "web": "expo start --web"
   },
   "dependencies": {
-    "expo": "~59.0.1",
+    "expo": "~59.0.3",
     "expo-status-bar": "~59.0.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
