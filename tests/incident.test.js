@@ -365,9 +365,9 @@ test("the time strip fits, and has every PAR on it, for any number of minutes", 
     return elapsedMarks(s, s.startedAt + at * MIN);
   };
   phone.pass(MIN);
-  for (const every of [1, 2, 3, 5, 7, 10, 12, 45, 60, 90, 240, 999]) {
-    for (const par of [0, 1, 4, 7, 10, 12, 15, 20, 45, 90, 999]) {
-      for (const at of [0, 1, 59, 60, 61, 119, 125, 600]) {
+  for (const every of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 45, 60, 90, 240, 999]) {
+    for (const par of [0, 1, 4, 7, 10, 11, 12, 13, 15, 17, 20, 45, 90, 999]) {
+      for (const at of [0, 1, 59, 60, 61, 63, 119, 125, 600]) {
         const marks = minutes(every, par, at);
         const what = `marks ${every}, PAR ${par}, minute ${at}`;
         assert.ok(marks.length <= 12, what);

@@ -776,7 +776,8 @@ export function elapsedMarks(s, now) {
     return marks;
   };
   const spans = [Math.ceil(every / 60) * 60, 60, 30, 20, 15, 12];
-  const most = (span) => Math.floor(span / every) + (par && par % every ? Math.floor(span / par) : 0);
+  // The most numbers that any strip this long can have, wherever it starts.
+  const most = (span) => Math.ceil(span / every) + (par && par % every ? Math.ceil(span / par) : 0);
   return strip(spans.find((span) => most(span) <= STRIP_MARKS) ?? STRIP_MARKS);
 }
 
