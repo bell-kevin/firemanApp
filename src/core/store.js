@@ -7,6 +7,7 @@
 //   remove(incident)    forget one incident
 //   get(key), set(key, value)   the crew list and the settings
 //   onChange(callback)  optional: entries saved by another tab
+//   broken              optional: true when nothing could be saved at the start
 
 import { DEFAULT_SETTINGS, DEFAULT_TASKS } from "./constants.js";
 import { replay } from "./incident.js";
@@ -41,7 +42,8 @@ export function createStore({ storage, clock = createClock() }) {
       settings,
       tasks,
       roster,
-      saveProblem: unsaved.length > 0,
+      // Known at once when nothing could be saved, and gone once an entry is.
+      saveProblem: unsaved.length > 0 || Boolean(storage.broken),
     };
     for (const listener of listeners) listener();
   }
@@ -63,6 +65,7 @@ export function createStore({ storage, clock = createClock() }) {
       } catch {
         return;
       }
+      storage.broken = false;
       unsaved.shift();
     }
   }

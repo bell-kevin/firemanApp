@@ -1,6 +1,6 @@
 import { Component, StrictMode, useEffect, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
-import { createStorage } from "./core/storage.js";
+import { openStorage } from "./core/storage.js";
 import { createStore } from "./core/store.js";
 import { startListeningForTaps } from "./platform/alarm.js";
 import { keepAwake } from "./platform/awake.js";
@@ -12,27 +12,7 @@ import { Ended } from "./ui/Ended.jsx";
 import { ShareButtons } from "./ui/Log.jsx";
 import { Start } from "./ui/Start.jsx";
 
-// Some browsers turn saving off, for example in a private window. The worksheet
-// still works then, and says on screen that it can't save.
-function openStorage() {
-  try {
-    const storage = createStorage(window.localStorage, window);
-    storage.set("check", true);
-    return storage;
-  } catch {
-    return {
-      load: () => ({}),
-      append() {
-        throw new Error("This browser can't save");
-      },
-      remove() {},
-      get: () => null,
-      set() {},
-    };
-  }
-}
-
-const store = createStore({ storage: openStorage() });
+const store = createStore({ storage: openStorage(() => window.localStorage, window) });
 const ticker = createTicker(store);
 startListeningForTaps();
 keepOfflineCopy(() => {

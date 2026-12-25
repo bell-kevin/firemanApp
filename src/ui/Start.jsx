@@ -7,15 +7,30 @@ import { CrewForm, Sheet } from "./common.jsx";
 import { SettingsForm } from "./Settings.jsx";
 
 // Whether the app will open at a fire with no signal, and how to install it.
-function Ready() {
-  const { saved, update, install } = useSyncExternalStore(onOfflineChange, offlineState);
+function Ready({ canSave }) {
+  const { copy, retry, update, install } = useSyncExternalStore(onOfflineChange, offlineState);
+  const other = `another browser, such as ${isApple() ? "Safari" : "Chrome"}`;
+  const words = {
+    saving: "Saving the app on this device. Keep it open with a signal for a moment.",
+    saved: "✓ Saved on this device: it opens with no signal.",
+    failed: `The app is not saved, so it won't open without a signal. Check your signal and try again. If that doesn't help, use ${other}.`,
+    never: `This browser can't save the app, so it won't open without a signal. Use ${other}.`,
+  };
   return (
     <div className="ready-line">
-      <p>
-        {saved
-          ? "✓ Saved on this device: it opens with no signal."
-          : "Not saved on this device yet. Keep it open with a signal for a moment."}
+      {!canSave && (
+        <p className="notice bad" role="alert">
+          <b>This browser is not saving your crews or logs.</b> They are lost when you close the app. Use {other}.
+        </p>
+      )}
+      <p className={copy === "failed" || copy === "never" ? "notice bad" : ""} aria-live="polite">
+        {words[copy]}
       </p>
+      {retry && (
+        <button type="button" className="btn small go" onClick={retry}>
+          Try again
+        </button>
+      )}
       {install && !isInstalled() && (
         <button type="button" className="btn small" onClick={install}>
           Install
@@ -28,6 +43,11 @@ function Ready() {
       )}
       {isApple() && !isInstalled() && (
         <p>To install it, tap Share, then Add to Home Screen. Do that before you add your crews, because the installed app starts empty.</p>
+      )}
+      {canSave && (
+        <p className="hint">
+          Crews and logs are kept only in this browser. A private window, or clearing the browser's data, erases them.
+        </p>
       )}
     </div>
   );
@@ -49,7 +69,7 @@ export function Start({ store, view }) {
         procedures. A phone can break, lock or run out of battery.
       </p>
 
-      <Ready />
+      <Ready canSave={!view.saveProblem} />
 
       <section className="start-box" aria-label="New incident">
         <h2>New incident</h2>

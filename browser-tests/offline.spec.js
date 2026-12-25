@@ -18,9 +18,13 @@ const TYPES = {
 async function site() {
   let version = "";
   let hits = 0;
+  let trouble = null; // "missing" or "stuck": one file of the copy doesn't arrive
+  const held = [];
   const server = createServer(async (req, res) => {
     hits += 1;
     const path = new URL(req.url, "http://x").pathname.replace("/firemanApp/", "") || "index.html";
+    if (path === "icon-512.png" && trouble === "missing") return res.writeHead(503).end();
+    if (path === "icon-512.png" && trouble === "stuck") await new Promise((r) => held.push(r));
     try {
       let body = await readFile(`dist/${path}`);
       if (path === "sw.js") body = body.toString().replace(/const VERSION = "(\w+)"/, `const VERSION = "$1${version}"`);
@@ -35,6 +39,10 @@ async function site() {
     url: `http://localhost:${server.address().port}/firemanApp/`,
     publish: (v) => (version = v),
     hits: () => hits,
+    trouble(kind) {
+      trouble = kind;
+      if (!kind) held.splice(0).forEach((go) => go());
+    },
     close: () => {
       server.closeAllConnections();
       server.close();
@@ -58,6 +66,68 @@ test("with no signal the app opens, runs an incident and keeps it", async ({ pag
   await page.getByRole("dialog").getByRole("button", { name: "Start timer" }).click();
   await page.reload();
   await expect(page.getByRole("button", { name: /^Engine 31, 00:/ })).toBeVisible();
+});
+
+const canSave = "it opens with no signal";
+const notSaved = "The app is not saved, so it won't open without a signal.";
+
+test("a copy that fails says so, and can be tried again", async ({ page }) => {
+  const s = await site();
+  s.trouble("missing");
+  await page.goto(s.url);
+  await expect(page.getByText(notSaved)).toBeVisible();
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(wide).toBeLessThanOrEqual(0);
+  await page.getByRole("button", { name: "Try again" }).click(); // still broken
+  await expect(page.getByText(notSaved)).toBeVisible();
+  s.trouble(null);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText(canSave)).toBeVisible();
+  await expect(page.getByText(notSaved)).toHaveCount(0);
+  s.close();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Start incident" })).toBeVisible();
+});
+
+test("a copy that gets stuck says so, and still counts when it arrives", async ({ page }) => {
+  await page.clock.install();
+  const s = await site();
+  s.trouble("stuck");
+  await page.goto(s.url);
+  await expect(page.getByText("Saving the app on this device.")).toBeVisible();
+  await page.clock.fastForward(31_000);
+  await expect(page.getByText(notSaved)).toBeVisible();
+  s.trouble(null);
+  await expect(page.getByText(canSave)).toBeVisible();
+  s.close();
+});
+
+test("a browser that can't keep the app says so at once", async ({ page }) => {
+  await page.addInitScript(() => delete Navigator.prototype.serviceWorker);
+  await page.goto("/");
+  await expect(page.getByText("This browser can't save the app, so it won't open without a signal.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await expect(page.getByText("Crews and logs are kept only in this browser.")).toBeVisible();
+});
+
+test("a browser that refuses to keep the app doesn't ask anyone to wait", async ({ page }) => {
+  await page.addInitScript(() => {
+    ServiceWorkerContainer.prototype.register = () => Promise.reject(new DOMException("Not allowed", "SecurityError"));
+  });
+  await page.goto("/");
+  await expect(page.getByText(notSaved)).toBeVisible();
+});
+
+test("a browser that can't save crews and logs says so before a fire", async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("Not allowed", "SecurityError");
+    };
+  });
+  await page.goto("/");
+  await expect(page.getByRole("alert")).toContainText("This browser is not saving your crews or logs.");
+  await page.getByRole("button", { name: "Start incident" }).click();
+  await expect(page.getByRole("alert")).toContainText("This phone is not saving the log.");
 });
 
 test("the app never reloads under somebody's hands", async ({ page }) => {

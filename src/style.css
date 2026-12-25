@@ -1029,6 +1029,11 @@ body.dragging .toast {
   border: 2px solid #000;
   background: var(--yellow);
 }
+.notice.bad {
+  margin-top: 0;
+  border-color: var(--red);
+  background: #ffd6d6;
+}
 .ready-line {
   display: flex;
   flex-wrap: wrap;
@@ -1036,6 +1041,10 @@ body.dragging .toast {
   gap: 6px 12px;
   margin-top: 10px;
   font-size: 0.95rem;
+}
+.ready-line .hint {
+  flex-basis: 100%;
+  margin: 0;
 }
 .start-box {
   margin-top: 14px;

@@ -29,12 +29,14 @@ screen or a restart doesn't lose the incident, and the timers are still right.
 - It can't sound a reminder while the phone is locked or another app is in front. It keeps the screen on during an incident, where the browser allows that. A reminder that came due in the meantime shows as soon as the app is back.
 - A crew's timer counts time. It doesn't know how much air the crew has left.
 - Nothing is sent anywhere, so two phones don't share a board.
+- Crews and logs are kept only in the browser you opened it in. A private window, or clearing the browser's data, erases them.
 - An iPhone can clear a website's saved data after a week without a visit. Share the logs you want to keep.
 
 ## Install it
 
 Open it once with a signal and wait for "Saved on this device" on the first screen.
-After that it opens with no signal.
+After that it opens with no signal. If the browser can't save the app, the first screen
+says so. Use another one then, such as Chrome.
 
 - **Android and computers:** tap Install on the first screen.
 - **iPhone and iPad:** in Safari, tap Share, then Add to Home Screen. Do that before you add your crews, because the installed app starts empty.
