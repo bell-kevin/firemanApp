@@ -3,6 +3,8 @@
 An electronic version of the worksheet an incident commander fills in at a fire.
 It runs in the browser on a tablet, a phone or a computer. Made for Syracuse, Utah.
 
+**Use it at [bell-kevin.github.io/firemanApp](https://bell-kevin.github.io/firemanApp/).**
+
 **This is an aid, not an accountability system.** Keep using your department's own
 tags, boards and radio procedures. A phone can break, lock or run out of battery.
 
