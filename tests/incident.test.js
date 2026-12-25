@@ -358,6 +358,52 @@ test("the time strip strikes passed marks and moves on after an hour", () => {
   ]);
 });
 
+test("the time strip fits, and has every PAR on it, for any number of minutes", () => {
+  const { app, phone } = startedApp();
+  const minutes = (elapsedEvery, parEvery, at) => {
+    const s = { ...app.getView().incident, settings: { elapsedEvery, parEvery } };
+    return elapsedMarks(s, s.startedAt + at * MIN);
+  };
+  phone.pass(MIN);
+  for (const every of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 45, 60, 90, 240, 999]) {
+    for (const par of [0, 1, 4, 7, 10, 11, 12, 13, 15, 17, 20, 45, 90, 999]) {
+      for (const at of [0, 1, 59, 60, 61, 63, 119, 125, 600]) {
+        const marks = minutes(every, par, at);
+        const what = `marks ${every}, PAR ${par}, minute ${at}`;
+        assert.ok(marks.length <= 12, what);
+        assert.ok(marks.every((m) => m.par === Boolean(par && m.minute % par === 0)), what);
+        assert.ok(marks.every((m) => m.passed === m.minute <= at), what);
+        const [first, last] = [marks[0]?.minute, marks.at(-1)?.minute];
+        for (let m = first; m <= last; m++) {
+          assert.equal(marks.some((x) => x.minute === m), m % every === 0 || Boolean(par && m % par === 0), `${what}: ${m}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(minutes(5, 12, 0).filter((m) => m.par).map((m) => m.minute), [12, 24]);
+  assert.deepEqual(minutes(90, 0, 100).map((m) => m.minute), [90]);
+});
+
+test("reminders and crew timers follow any number of minutes", () => {
+  const { app, board, phone } = startedApp();
+  app.changeSettings({ parEvery: 7, crewAlert: 4, elapsedEvery: 3 });
+  putToWork(app, "E31", "fire-attack", "card-1");
+  const state = () => crewTimer(board(), board().units.E31, app.now()).state;
+  assert.equal(state(), "running"); // not amber from the first second
+  phone.pass(2 * MIN);
+  assert.equal(state(), "soon");
+  phone.pass(2 * MIN);
+  assert.equal(state(), "over");
+  assert.equal(parStatus(board(), app.now()).due, null);
+  phone.pass(3 * MIN);
+  assert.equal(parStatus(board(), app.now()).due.reason, "7 minutes");
+  // 0 still turns each one off.
+  app.changeSettings({ parEvery: 0, crewAlert: 0, elapsedEvery: 0 });
+  assert.deepEqual(dueAlerts(board(), app.now()), []);
+  assert.equal(state(), "running");
+  assert.deepEqual(elapsedMarks(board(), app.now()), []);
+});
+
 test("filling in a size-up line ticks it", () => {
   const { app, board } = startedApp();
   app.log("sizeUpChoice", { key: "workingFire", choice: "2nd alarm" });

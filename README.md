@@ -1,7 +1,8 @@
-# Syracuse Fire Incident Tactical Worksheet
+# Fire Incident Tactical Worksheet
 
 An electronic version of the worksheet an incident commander fills in at a fire.
-It runs in the browser on a tablet, a phone or a computer. Made for Syracuse, Utah.
+It runs in the browser on a tablet, a phone or a computer. Any fire department can
+use it, with its own name, crews, times and lists.
 
 **Use it at [bell-kevin.github.io/firemanApp](https://bell-kevin.github.io/firemanApp/).**
 
@@ -16,9 +17,9 @@ tags, boards and radio procedures. A phone can break, lock or run out of battery
 
 - **Crews:** add your own, with the number of people on each. They move from Enroute to Ready For Assignment, to a card, to Rehab.
 - **Assignments:** tap a crew and then what it will do, or drag either one onto a card. Two crews can share an assignment.
-- **Crew timers:** each crew has its own. It turns amber 5 minutes before the alert and red at the alert, and the alert comes back every 5 minutes until the crew is out.
-- **PAR:** a reminder every 20 minutes, at each benchmark, when the strategy changes, when crews are ordered out, and for a MAYDAY. Crews are checked off one by one. A crew that didn't answer stays on a red alert until it is found.
-- **MAYDAY:** one tap starts a clock and the worksheet's checklist, with room for who, where, what and air.
+- **Crew timers:** each crew has its own. It turns amber 5 minutes before the alert (halfway, for an alert under 10 minutes) and red at the alert, and the alert comes back every 5 minutes until the crew is out.
+- **PAR:** a reminder every 20 minutes or as often as you set, at each benchmark, when the strategy changes, when crews are ordered out, and for a MAYDAY. Crews are checked off one by one. A crew that didn't answer stays on a red alert until it is found.
+- **MAYDAY:** one tap starts a clock and your checklist, with room for who, where, what and air.
 - **Log:** everything is written down with the time. Share it, copy it or save it as a file afterwards.
 
 Every entry is saved on the device the moment it is made. Closing the app, a locked
@@ -34,28 +35,42 @@ screen or a restart doesn't lose the incident, and the timers are still right.
 
 ## Install it
 
-Open it once with a signal and wait for "Saved on this device" on the first screen.
-After that it opens with no signal. If the browser can't save the app, the first screen
-says so. Use another one then, such as Chrome.
+Open it once with a signal and wait for "✓ Saved on this device" on the first screen.
+After that it opens with no signal.
 
-- **Android and computers:** tap Install on the first screen.
-- **iPhone and iPad:** in Safari, tap Share, then Add to Home Screen. Do that before you add your crews, because the installed app starts empty.
+- **Android:** open it in Chrome and tap Install on the first screen.
+- **Computers:** open it in Chrome or Edge and click Install on the first screen.
+- **iPhone and iPad:** open it in Safari, tap Share, then Add to Home Screen. Do that before you add your crews, because the installed app starts empty.
+
+The first screen says so when something is wrong:
+
+- **"The app is not saved":** a file didn't arrive. Check the signal and tap Try again.
+- **"This browser can't save the app":** it would not open without a signal. Use Chrome, or Safari on an iPhone.
+- **"This browser is not saving your crews or logs":** everything is lost when you close it. Use another browser.
 
 A newer version never takes over during an incident. It waits until you open the app
 with no incident on.
 
-## Set it to your department's rules
+## Set it up for your department
 
-PAR interval, crew timer alert, elapsed time marks and the assignment list are in
-Settings. They start with the worksheet's own values:
+Tap Change on the first screen. During an incident it is the Settings button, which
+on a phone is under Log. What you set stays on that device, so set up each one.
 
-| Setting | Starts at | Where it comes from |
+- **Name:** your department's name goes at the top of the worksheet and of the logs you share.
+- **Times:** pick a number of minutes, type any other whole number up to 999, or turn it off.
+- **Assignment list:** add and remove assignments. This applies to the next incident.
+- **MAYDAY checklist:** reword, add, remove and reorder the steps. This applies to the next MAYDAY. One that was already called keeps its own list, and so do older logs.
+
+Both lists have a button that puts the original back. The size-up, the benchmarks,
+the place buttons and the two orders to come out can't be changed yet.
+
+| Time | Starts at | Where it comes from |
 | --- | --- | --- |
-| Elapsed time marks | 5 minutes | The original worksheet, and the Davis County guide |
-| PAR | 20 minutes | The original worksheet, and the Davis County guide |
+| Elapsed time marks | 5 minutes | The Davis County guide |
+| PAR | 20 minutes | The Davis County guide |
 | Crew timer alert | 20 minutes | **Nobody's rule.** Set your own |
 
-The worksheet follows the *Field Operations Guide* (2022) for Davis County, Utah, as
+What it starts with follows the *Field Operations Guide* (2022) for Davis County, Utah, as
 [published by South Davis Metro Fire](https://www.sdmetrofire.gov/_files/ugd/39b2d8_adf07f7ac9164d5a81fb3cf1db74c1b0.pdf):
 its size-up, benchmarks, 5 and 20 minute notices, and ERUPT-T-T list for a MAYDAY.
 Other departments differ. [Lehi](https://lehi-ut.gov/wp-content/uploads/2024/05/Accountability-PAR.pdf)

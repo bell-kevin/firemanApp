@@ -656,7 +656,7 @@ function MaydaySheet({ s, store, ticker, mayday, actions, setSheet, close }) {
           onChange={(unitId) => log("maydayUnit", { unitId: unitId === mayday.unitId ? null : unitId })}
         />
       )}
-      <MaydaySteps mayday={mayday} store={store} />
+      <MaydaySteps list={mayday.list} mayday={mayday} store={store} />
       <button type="button" className="btn go wide" onClick={() => actions.startPar("MAYDAY")}>
         Start PAR on all crews
       </button>

@@ -1,10 +1,48 @@
 import { useState } from "react";
-import { DEFAULT_TASKS, SETTING_CHOICES } from "../core/constants.js";
+import { DEFAULT_TASKS, MAYDAY_STEPS, SETTING_CHOICES, worksheetTitle } from "../core/constants.js";
 import { newId } from "../core/store.js";
+import { parseMinutes } from "../core/time.js";
 import { playAlarm, unlockSound } from "../platform/alarm.js";
-import { Choices } from "./common.jsx";
+import { Choices, Field } from "./common.jsx";
 
-const minutes = (list) => list.map((m) => ({ value: m, label: m ? `${m} min` : "Off" }));
+const tidy = (text) => text.trim().replace(/\s+/g, " ");
+
+// Common numbers of minutes as buttons, and a box for any other. A number that
+// was typed becomes a button too, so what is set is always the black one.
+function Minutes({ label, value, common, onChange }) {
+  const [wrong, setWrong] = useState(false);
+  const all = [...new Set([...common, value])].sort((a, b) => a - b);
+  return (
+    <div className="minutes">
+      <Choices
+        label={label}
+        value={value}
+        options={all.map((m) => ({ value: m, label: m ? `${m} min` : "Off" }))}
+        onChange={(m) => {
+          setWrong(false);
+          onChange(m);
+        }}
+      />
+      <Field
+        label="Or type the minutes"
+        aria-label={`${label}, type the minutes`}
+        value=""
+        inputMode="numeric"
+        maxLength={3}
+        onSave={(text) => {
+          const m = parseMinutes(text);
+          setWrong(m === null);
+          if (m !== null && m !== value) onChange(m);
+        }}
+      />
+      {wrong && (
+        <p className="warn" role="alert">
+          That isn't a whole number of minutes, so nothing changed.
+        </p>
+      )}
+    </div>
+  );
+}
 
 export function SettingsForm({ store, view, settings }) {
   const change = (patch) => store.changeSettings(patch);
@@ -13,25 +51,33 @@ export function SettingsForm({ store, view, settings }) {
       <p className="hint">
         Set these to your department's rules. The app can't know them. They are kept on this device.
       </p>
-      <Choices
+      <Field
+        label="Your department's name (optional)"
+        value={settings.department}
+        maxLength={40}
+        placeholder="Your City Fire"
+        onSave={(text) => change({ department: tidy(text) })}
+      />
+      <p className="hint">It goes at the top of the worksheet and of the logs you share: {worksheetTitle(settings.department)}</p>
+      <Minutes
         label="PAR reminder every"
         value={settings.parEvery}
-        options={minutes(SETTING_CHOICES.parEvery)}
+        common={SETTING_CHOICES.parEvery}
         onChange={(parEvery) => change({ parEvery })}
       />
-      <Choices
+      <Minutes
         label="Crew timer alert at"
         value={settings.crewAlert}
-        options={minutes(SETTING_CHOICES.crewAlert)}
+        common={SETTING_CHOICES.crewAlert}
         onChange={(crewAlert) => change({ crewAlert })}
       />
       <p className="hint">
         The timer counts time since you started it. It doesn't know how much air a crew has left.
       </p>
-      <Choices
+      <Minutes
         label="Elapsed time marks every"
         value={settings.elapsedEvery}
-        options={minutes(SETTING_CHOICES.elapsedEvery)}
+        common={SETTING_CHOICES.elapsedEvery}
         onChange={(elapsedEvery) => change({ elapsedEvery })}
       />
       <Choices
@@ -57,6 +103,7 @@ export function SettingsForm({ store, view, settings }) {
         Reminders sound only while this app is open and in front. They can't sound while the phone is locked. On an iPhone, check that silent mode is off.
       </p>
       <TaskSettings store={store} tasks={view.tasks} />
+      <MaydaySettings store={store} steps={view.maydaySteps} />
     </div>
   );
 }
@@ -113,6 +160,70 @@ function TaskSettings({ store, tasks }) {
       {!same && (
         <button type="button" className="btn" onClick={() => store.changeTasks(DEFAULT_TASKS)}>
           Put the original list back
+        </button>
+      )}
+    </details>
+  );
+}
+
+function MaydaySettings({ store, steps }) {
+  const [label, setLabel] = useState("");
+  const same = JSON.stringify(steps) === JSON.stringify(MAYDAY_STEPS);
+  return (
+    <details>
+      <summary>MAYDAY checklist ({steps.length})</summary>
+      <p className="hint">Changes apply to the next MAYDAY. One that was already called, and older logs, keep their own list.</p>
+      <ol className="edit-list steps-list">
+        {steps.map((step, i) => (
+          <li key={step.key}>
+            <Field
+              label={`Step ${i + 1}`}
+              value={step.label}
+              maxLength={60}
+              onSave={(text) => {
+                const next = tidy(text);
+                if (next) store.changeMaydaySteps(steps.map((x) => (x.key === step.key ? { ...x, label: next } : x)));
+              }}
+            />
+            <button
+              type="button"
+              className="btn small"
+              aria-label={`Move up ${step.label}`}
+              disabled={i === 0}
+              onClick={() => store.changeMaydaySteps([...steps.slice(0, i - 1), step, steps[i - 1], ...steps.slice(i + 1)])}
+            >
+              Up
+            </button>
+            <button
+              type="button"
+              className="btn small"
+              aria-label={`Remove ${step.label}`}
+              onClick={() => store.changeMaydaySteps(steps.filter((x) => x.key !== step.key))}
+            >
+              Remove
+            </button>
+          </li>
+        ))}
+      </ol>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!tidy(label)) return;
+          store.changeMaydaySteps([...steps, { key: newId(), label: tidy(label) }]);
+          setLabel("");
+        }}
+      >
+        <label className="field">
+          <span>New step</span>
+          <input type="text" value={label} maxLength={60} autoComplete="off" onChange={(e) => setLabel(e.target.value)} />
+        </label>
+        <button type="submit" className="btn" disabled={!tidy(label)}>
+          Add to the checklist
+        </button>
+      </form>
+      {!same && (
+        <button type="button" className="btn" onClick={() => store.changeMaydaySteps(MAYDAY_STEPS)}>
+          Put the original checklist back
         </button>
       )}
     </details>

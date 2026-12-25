@@ -1,5 +1,5 @@
 {
-  "name": "Syracuse Fire Incident Tactical Worksheet",
+  "name": "Fire Incident Tactical Worksheet",
   "short_name": "FitApp",
   "description": "A fire incident command worksheet: crews, assignments, crew timers, PAR reminders, a MAYDAY checklist and a time-stamped log.",
   "id": "./",

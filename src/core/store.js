@@ -5,11 +5,11 @@
 //   load()              every saved entry, as { [incident]: entry[] }
 //   append(incident, e) save one entry, throwing if it could not be saved
 //   remove(incident)    forget one incident
-//   get(key), set(key, value)   the crew list and the settings
+//   get(key), set(key, value)   the crew list, the settings and the two lists
 //   onChange(callback)  optional: entries saved by another tab
 //   broken              optional: true when nothing could be saved at the start
 
-import { DEFAULT_SETTINGS, DEFAULT_TASKS } from "./constants.js";
+import { DEFAULT_SETTINGS, DEFAULT_TASKS, MAYDAY_STEPS } from "./constants.js";
 import { replay } from "./incident.js";
 import { createClock } from "./time.js";
 
@@ -28,6 +28,7 @@ export function createStore({ storage, clock = createClock() }) {
   let count = 0;
   let settings = { ...DEFAULT_SETTINGS };
   let tasks = DEFAULT_TASKS;
+  let maydaySteps = MAYDAY_STEPS;
   let roster = [];
   let view = null;
 
@@ -41,6 +42,7 @@ export function createStore({ storage, clock = createClock() }) {
       past,
       settings,
       tasks,
+      maydaySteps,
       roster,
       // Known at once when nothing could be saved, and gone once an entry is.
       saveProblem: unsaved.length > 0 || Boolean(storage.broken),
@@ -97,6 +99,7 @@ export function createStore({ storage, clock = createClock() }) {
   }
   settings = { ...settings, ...storage.get("settings") };
   tasks = storage.get("tasks") ?? tasks;
+  maydaySteps = storage.get("mayday") ?? maydaySteps;
   roster = storage.get("roster") ?? roster;
 
   const lastTime = (id) => Math.max(...incidents.get(id).events.map((e) => e.t));
@@ -180,6 +183,12 @@ export function createStore({ storage, clock = createClock() }) {
     changeTasks(next) {
       tasks = next;
       saveSetting("tasks", tasks);
+      refresh();
+    },
+    // For the next MAYDAY. One that was called keeps the list it was called with.
+    changeMaydaySteps(next) {
+      maydaySteps = next;
+      saveSetting("mayday", maydaySteps);
       refresh();
     },
     changeRoster(next) {
