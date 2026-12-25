@@ -28,6 +28,28 @@ test("alerts that came up while the phone was asleep are waiting", () => {
   assert.equal(app.now() - alerts[1].at, 3 * MIN);
 });
 
+test("a crew that a PAR missed is still missing after a restart", () => {
+  const { app, phone } = startedApp();
+  putToWork(app, "E31", "fire-attack", "card-1");
+  putToWork(app, "T31", "ventilation", "card-2");
+  phone.pass(4 * MIN);
+  app.log("parStart", { parId: "p1", unitIds: [] });
+  app.log("parCrew", { parId: "p1", unitId: "E31", ok: true });
+  app.log("parFinish", { parId: "p1" });
+  const since = app.now();
+  phone.sleep(3 * MIN);
+  const again = phone.openApp();
+  const alerts = dueAlerts(again.getView().incident, again.now());
+  assert.deepEqual(alerts.map((a) => [a.kind, a.unitId, a.at, a.quiet]), [["missing", "T31", since, false]]);
+  // It is in the shared log too, and a second PAR after the restart finds it.
+  assert.match(buildReport(again.getView().incident, again.now()), /NOT ACCOUNTED FOR\nT31, since 2:09:00 PM/);
+  again.log("parStart", { parId: "p2", unitIds: [] });
+  again.log("parCrew", { parId: "p2", unitId: "E31", ok: true });
+  again.log("parCrew", { parId: "p2", unitId: "T31", ok: true });
+  again.log("parFinish", { parId: "p2" });
+  assert.deepEqual(dueAlerts(phone.openApp().getView().incident, again.now()), []);
+});
+
 test("setting the phone back an hour changes no timer, open or closed", () => {
   const { app, phone, board } = startedApp();
   putToWork(app, "E31", "fire-attack", "card-1");

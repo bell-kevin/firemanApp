@@ -48,6 +48,64 @@ test("a PAR comes due at 20 minutes and is answered crew by crew", async ({ page
   await expect(alerts).not.toContainText("PAR due");
 });
 
+test("a crew that a PAR missed stays on screen until it is found", async ({ page }) => {
+  await startIncident(page, [["Engine 31", 4], ["Truck 31", 3], ["Engine 51", 3]]);
+  await putToWork(page, "Engine 31", "Fire Attack");
+  await putToWork(page, "Truck 31", "Ventilation");
+  await putToWork(page, "Engine 51", "Search/Rescue");
+  const header = page.getByRole("banner");
+  const alerts = page.getByRole("alert");
+  const sheet = page.getByRole("dialog");
+  const inPar = (crew) => sheet.getByRole("listitem").filter({ hasText: crew });
+  await header.getByRole("button", { name: /^PAR/ }).click();
+  await sheet.getByRole("button", { name: "Start PAR" }).click();
+  await inPar("Engine 31").getByRole("button", { name: "PAR 4" }).click();
+  await inPar("Truck 31").getByRole("button", { name: "No answer" }).click();
+  await sheet.getByRole("button", { name: "Finish with 1 not called" }).click(); // Engine 51
+
+  const truck = alerts.locator(".alert.missing").filter({ hasText: "Truck 31 is not accounted for: since 2:05 PM" });
+  const engine = alerts.locator(".alert.missing").filter({ hasText: "Engine 51 is not accounted for" });
+  await expect(truck).toBeVisible();
+  await expect(engine).toBeVisible();
+  await expect(header.getByRole("button", { name: /^PAR/ })).toContainText("2 no PAR");
+  await expect(page.locator(".card.lost")).toHaveCount(2);
+  const cut = await alerts.locator(".alert.missing :is(p, .btn)").evaluateAll((all) =>
+    all.filter((el) => el.getBoundingClientRect().right > document.documentElement.clientWidth || el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent)
+  );
+  expect(cut).toEqual([]);
+
+  // Quieting it doesn't take it away, and neither does closing the app.
+  await truck.getByRole("button", { name: "Quiet 5 min" }).click();
+  await expect(truck.getByRole("button", { name: "Quiet 5 min" })).toHaveCount(0);
+  await page.reload();
+  await expect(truck).toBeVisible();
+  await expect(truck.getByRole("button", { name: "Quiet 5 min" })).toHaveCount(0);
+  await page.clock.fastForward(5 * MIN);
+  await expect(truck.getByRole("button", { name: "Quiet 5 min" })).toBeVisible();
+
+  // Finding it takes two taps.
+  await truck.getByRole("button", { name: "Accounted for" }).click();
+  await expect(truck).toBeVisible();
+  await truck.getByRole("button", { name: "Tap again: found" }).click();
+  await expect(truck).toHaveCount(0);
+
+  // Its MAYDAY button names the crew, and the alert is still there afterwards.
+  await engine.getByRole("button", { name: "MAYDAY" }).click();
+  await expect(sheet.getByRole("button", { name: "Engine 51: Search/Rescue" })).toHaveAttribute("aria-pressed", "true");
+  await closeSheet(page);
+  await expect(engine).toBeVisible();
+
+  // The next PAR lists it first, and its answer clears the alert.
+  await header.getByRole("button", { name: /^PAR/ }).click();
+  await expect(sheet.getByRole("listitem").first()).toContainText("No PAR since 2:05 PM");
+  for (const [crew, people] of [["Engine 51", 3], ["Engine 31", 4], ["Truck 31", 3]]) {
+    await inPar(crew).getByRole("button", { name: `PAR ${people}` }).click();
+  }
+  await sheet.getByRole("button", { name: "Finish PAR" }).click();
+  await expect(alerts.locator(".alert.missing")).toHaveCount(0);
+  await expect(page.locator(".card.lost")).toHaveCount(0);
+});
+
 test("the MAYDAY button starts a clock at once", async ({ page }, info) => {
   await startIncident(page);
   await putToWork(page, "Engine 31", "Fire Attack");

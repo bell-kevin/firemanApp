@@ -17,7 +17,7 @@ tags, boards and radio procedures. A phone can break, lock or run out of battery
 - **Crews:** add your own, with the number of people on each. They move from Enroute to Ready For Assignment, to a card, to Rehab.
 - **Assignments:** tap a crew and then what it will do, or drag either one onto a card. Two crews can share an assignment.
 - **Crew timers:** each crew has its own. It turns amber 5 minutes before the alert and red at the alert, and the alert comes back every 5 minutes until the crew is out.
-- **PAR:** a reminder every 20 minutes, at each benchmark, when the strategy changes, when crews are ordered out, and for a MAYDAY. Crews are checked off one by one.
+- **PAR:** a reminder every 20 minutes, at each benchmark, when the strategy changes, when crews are ordered out, and for a MAYDAY. Crews are checked off one by one. A crew that didn't answer stays on a red alert until it is found.
 - **MAYDAY:** one tap starts a clock and the worksheet's checklist, with room for who, where, what and air.
 - **Log:** everything is written down with the time. Share it, copy it or save it as a file afterwards.
 

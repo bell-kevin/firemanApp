@@ -4,6 +4,7 @@ import { activeMaydays, dueAlerts, lastElapsedMark } from "../core/incident.js";
 import { onSoundChange, playAlarm, soundReady } from "../platform/alarm.js";
 import { awakeState, onAwakeChange } from "../platform/awake.js";
 import { useTicking } from "../platform/ticker.js";
+import { TwoTaps } from "./common.jsx";
 
 // An alert that nobody has answered sounds again after this long.
 const REPEAT = 30_000;
@@ -12,7 +13,7 @@ export function AlertBar({ s, ticker, store, actions, setSheet, saveProblem }) {
   // Only re-render when the alerts themselves change, or a minute goes by.
   const key = useTicking(ticker, (now) =>
     dueAlerts(s, now)
-      .map((a) => `${a.key}/${Math.floor((now - a.at) / MINUTE)}`)
+      .map((a) => `${a.key}/${a.quiet ? "quiet" : Math.floor((now - a.at) / MINUTE)}`)
       .join(" ")
   );
   const now = ticker.time;
@@ -37,13 +38,27 @@ export function AlertBar({ s, ticker, store, actions, setSheet, saveProblem }) {
       {alerts.map((a) => {
         const late = Math.floor((now - a.at) / MINUTE);
         return (
-          <div className={`alert ${a.kind}`} key={a.key}>
+          <div className={`alert ${a.kind}`} key={a.kind === "missing" ? `missing:${a.unitId}` : a.key}>
             <p>
               <b>{a.title}</b>
               {a.detail ? `: ${a.detail}` : ""}
               {a.kind === "par" && late > 0 ? `, ${late} min ago` : ""}
             </p>
-            {a.kind === "crew" ? (
+            {a.kind === "missing" ? (
+              <>
+                {!a.quiet && (
+                  <button type="button" className="btn" onClick={() => store.log("ack", { key: a.key, label: a.title })}>
+                    Quiet 5 min
+                  </button>
+                )}
+                <TwoTaps again="Tap again: found" onConfirm={() => store.log("accounted", { unitId: a.unitId })}>
+                  Accounted for
+                </TwoTaps>
+                <button type="button" className="btn go" onClick={() => actions.startMayday(a.unitId)}>
+                  MAYDAY
+                </button>
+              </>
+            ) : a.kind === "crew" ? (
               <>
                 <button type="button" className="btn" onClick={() => store.log("ack", { key: a.key, label: a.title })}>
                   Seen
@@ -102,7 +117,7 @@ function useSounds(s, ticker) {
     return ticker.subscribe(() => {
       const board = latest.current;
       const now = ticker.time;
-      const alerts = dueAlerts(board, now);
+      const alerts = dueAlerts(board, now).filter((a) => !a.quiet);
       for (const key of played.keys()) if (!alerts.some((a) => a.key === key)) played.delete(key);
 
       const minute = lastElapsedMark(board, now)?.minute ?? 0;
@@ -118,7 +133,7 @@ function useSounds(s, ticker) {
       });
       if (due) {
         for (const a of alerts) played.set(a.key, now);
-        playAlarm(due.kind);
+        playAlarm(due.kind === "par" ? "par" : "crew");
       } else if (newMark) {
         playAlarm("mark");
       }
