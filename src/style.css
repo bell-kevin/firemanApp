@@ -200,6 +200,11 @@ button:disabled {
   border-bottom: 2px solid #000;
   background: #fff;
 }
+.head h1,
+.start h1 {
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
 .head h1 {
   color: var(--red);
   font-size: clamp(0.8rem, 3.9vw, 1.9rem);
@@ -936,6 +941,27 @@ button:disabled {
 }
 .edit-list li > span:not(.dot) {
   flex: 1;
+}
+.steps-list li {
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.steps-list .field {
+  flex: 1 1 320px;
+}
+.minutes {
+  margin: 14px 0;
+}
+.minutes .choices {
+  margin: 0 0 6px;
+}
+.minutes .field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.minutes .field input {
+  width: 5em;
 }
 .dot {
   width: 16px;

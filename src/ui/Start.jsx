@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
-import { APP_TITLE } from "../core/constants.js";
+import { worksheetTitle } from "../core/constants.js";
 import { newId } from "../core/store.js";
 import { formatClock, formatDate, formatElapsed } from "../core/time.js";
 import { isApple, isInstalled, offlineState, onOfflineChange } from "../platform/offline.js";
@@ -63,7 +63,7 @@ export function Start({ store, view }) {
 
   return (
     <main className="start">
-      <h1>{APP_TITLE}</h1>
+      <h1>{worksheetTitle(settings.department)}</h1>
       <p className="notice">
         <b>This is an aid, not an accountability system.</b> Keep using your department's own tags, boards and radio
         procedures. A phone can break, lock or run out of battery.

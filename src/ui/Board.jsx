@@ -2,7 +2,7 @@
 // out like the paper. On a phone it is split over three tabs.
 
 import { useRef, useState } from "react";
-import { APP_TITLE, BENCHMARKS, MAYDAY_STEPS, ORDERS, SIZE_UP } from "../core/constants.js";
+import { BENCHMARKS, ORDERS, SIZE_UP, worksheetTitle } from "../core/constants.js";
 import {
   activeMaydays,
   cardFor,
@@ -70,7 +70,7 @@ export function Board({ store, ticker, view }) {
           >
             <RehabList s={s} ticker={ticker} setSheet={setSheet} />
           </Column>
-          <MaydayPanel s={s} ticker={ticker} store={store} actions={actions} setSheet={setSheet} />
+          <MaydayPanel s={s} ticker={ticker} store={store} steps={view.maydaySteps} actions={actions} setSheet={setSheet} />
         </div>
         <div className="band bottom">
           <TaskList s={s} setSheet={setSheet} />
@@ -145,7 +145,7 @@ export function boardActions(store, setSheet) {
       const already = unitId && activeMaydays(board()).find((m) => m.unitId === unitId);
       if (already) return setSheet({ kind: "mayday", maydayId: already.id });
       const maydayId = newId();
-      store.log("maydayStart", { maydayId });
+      store.log("maydayStart", { maydayId, steps: store.getView().maydaySteps });
       if (unitId) store.log("maydayUnit", { maydayId, unitId });
       return setSheet({ kind: "mayday", maydayId });
     },
@@ -181,7 +181,7 @@ function Header({ s, ticker, actions, setSheet }) {
   const mayday = activeMaydays(s)[0];
   return (
     <header className="head">
-      <h1>{APP_TITLE}</h1>
+      <h1>{worksheetTitle(s.settings.department)}</h1>
       <div className="head-row">
         <button type="button" className="clock" onClick={() => setSheet({ kind: "details" })} aria-label="Incident details">
           <strong>
@@ -554,7 +554,7 @@ function CardTimer({ unit, s, ticker, actions, open }) {
   );
 }
 
-function MaydayPanel({ s, ticker, store, actions, setSheet }) {
+function MaydayPanel({ s, ticker, store, steps, actions, setSheet }) {
   const mayday = activeMaydays(s)[0];
   return (
     <section className="panel maydays" aria-label="MAYDAY">
@@ -570,16 +570,16 @@ function MaydayPanel({ s, ticker, store, actions, setSheet }) {
           </strong>
         )}
       </button>
-      <MaydaySteps mayday={mayday} store={store} />
+      <MaydaySteps list={mayday?.list ?? steps} mayday={mayday} store={store} />
     </section>
   );
 }
 
-// The checklist. The first letters spell the reminder on the paper worksheet.
-export function MaydaySteps({ mayday, store }) {
+// The checklist. The first letters spell a reminder, such as ERUPT-T-T.
+export function MaydaySteps({ list, mayday, store }) {
   return (
     <ul className="steps">
-      {MAYDAY_STEPS.map((step) => {
+      {list.map((step) => {
         const at = mayday?.steps[step.key];
         const label = (
           <span>

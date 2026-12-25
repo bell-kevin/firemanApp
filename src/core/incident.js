@@ -113,6 +113,7 @@ const EVENTS = {
     },
     say(s, e) {
       const words = {
+        department: (v) => (v ? `department ${v}` : "department name removed"),
         parEvery: (v) => (v ? `PAR every ${v} min` : "PAR clock reminder off"),
         elapsedEvery: (v) => (v ? `elapsed time marks every ${v} min` : "elapsed time marks off"),
         crewAlert: (v) => (v ? `crew alert at ${v} min` : "crew alert off"),
@@ -470,6 +471,10 @@ const EVENTS = {
         cancelledAt: null,
         unitId: null,
         text: {},
+        // The checklist as it was when the MAYDAY was called, so that changing
+        // it later never changes this one. Before a department could edit it,
+        // the entry didn't carry a list.
+        list: e.steps ?? MAYDAY_STEPS,
         // "Time the MAYDAY was called" is answered by pressing the button.
         steps: { time: e.t },
       });
@@ -497,7 +502,10 @@ const EVENTS = {
       const m = s.maydays.find((x) => x.id === e.maydayId);
       if (m) m.steps[e.key] = e.on ? e.t : null;
     },
-    say: (s, e) => `MAYDAY, ${labelOf(MAYDAY_STEPS, e.key)}: ${e.on ? "done" : "not done"}`,
+    say(s, e) {
+      const m = s.maydays.find((x) => x.id === e.maydayId);
+      return `MAYDAY, ${labelOf(m?.list ?? MAYDAY_STEPS, e.key)}: ${e.on ? "done" : "not done"}`;
+    },
   },
   maydayClear: {
     apply(s, e) {
@@ -677,7 +685,7 @@ export function crewTimer(s, unit, now) {
   if (unit.timer.stoppedAt) return { state: "stopped", ms };
   const limit = s.settings.crewAlert * MINUTE;
   if (limit && ms >= limit) return { state: "over", ms };
-  if (limit && ms >= limit - CREW_WARN_BEFORE) return { state: "soon", ms };
+  if (limit && ms >= limit - Math.min(CREW_WARN_BEFORE, limit / 2)) return { state: "soon", ms };
   return { state: "running", ms };
 }
 
@@ -748,18 +756,28 @@ export function parStatus(s, now) {
   };
 }
 
-// The strip of marks: 5, 10, 15 ... 60, then 65 ... 120 in the second hour.
+// The strip of marks: 5, 10, 15 ... 60, then 65 ... 120 in the second hour. The
+// minutes of each PAR are on it too, also when they fall between two marks. With
+// marks closer together the strip covers less than an hour, so that it still fits
+// on a phone, and with marks more than an hour apart it covers more.
+const STRIP_MARKS = 12;
 export function elapsedMarks(s, now) {
   const every = s.settings.elapsedEvery;
+  const par = s.settings.parEvery;
   if (!every || !s.startedAt) return [];
   const minutes = Math.floor(((s.endedAt ?? now) - s.startedAt) / MINUTE);
-  const hour = Math.floor(minutes / 60) * 60;
-  const par = s.settings.parEvery;
-  const marks = [];
-  for (let m = hour + every; m <= hour + 60; m += every) {
-    marks.push({ minute: m, passed: minutes >= m, par: Boolean(par) && m % par === 0 });
-  }
-  return marks;
+  const isPar = (m) => Boolean(par) && m % par === 0;
+  const strip = (span) => {
+    const from = Math.floor(minutes / span) * span;
+    const marks = [];
+    for (let m = from + 1; m <= from + span; m++) {
+      if (m % every === 0 || isPar(m)) marks.push({ minute: m, passed: minutes >= m, par: isPar(m) });
+    }
+    return marks;
+  };
+  const spans = [Math.ceil(every / 60) * 60, 60, 30, 20, 15, 12];
+  const most = (span) => Math.floor(span / every) + (par && par % every ? Math.floor(span / par) : 0);
+  return strip(spans.find((span) => most(span) <= STRIP_MARKS) ?? STRIP_MARKS);
 }
 
 export function lastElapsedMark(s, now) {

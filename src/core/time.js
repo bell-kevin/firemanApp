@@ -23,6 +23,12 @@ export function formatElapsed(ms) {
 }
 
 // 25:00, or 1:05:00 after the first hour. Shorter, so a card can show it large.
+// Minutes that somebody typed: a whole number, or null for anything else.
+export function parseMinutes(text) {
+  const clean = String(text).trim();
+  return /^\d{1,3}$/.test(clean) ? Number(clean) : null;
+}
+
 export function formatTimer(ms) {
   const s = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(s / 3600);

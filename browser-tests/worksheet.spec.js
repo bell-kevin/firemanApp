@@ -1,5 +1,6 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { closeSheet, isWide, openApp, openLog, putToWork, shoot, startIncident, tab } from "./helpers.js";
+import { addCrews, closeSheet, isWide, openApp, openLog, putToWork, shoot, startIncident, tab } from "./helpers.js";
 
 const MIN = 60_000;
 
@@ -159,6 +160,107 @@ test("the last tap can be undone from the message it shows", async ({ page }) =>
   await expect(page.getByRole("button", { name: "Start Engine 31's timer" })).toBeVisible();
 });
 
+test("a department makes the worksheet its own", async ({ page }, info) => {
+  await openApp(page);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Fire Incident Tactical Worksheet");
+  await page.getByRole("button", { name: "Change" }).click();
+  const sheet = page.getByRole("dialog", { name: "Settings" });
+  await sheet.getByLabel("Your department's name (optional)").fill("North Davis Fire District and Rescue");
+  // Any number of minutes, and nothing changes for something that isn't one.
+  const par = sheet.getByRole("textbox", { name: "PAR reminder every, type the minutes" });
+  await par.fill("12");
+  await par.press("Enter");
+  const pars = sheet.getByRole("group", { name: "PAR reminder every" });
+  await expect(pars.getByRole("button", { name: "12 min" })).toHaveAttribute("aria-pressed", "true");
+  await par.fill("soon");
+  await par.press("Enter");
+  await expect(sheet.getByRole("alert")).toContainText("isn't a whole number of minutes");
+  await expect(pars.getByRole("button", { name: "12 min" })).toHaveAttribute("aria-pressed", "true");
+  await sheet.getByRole("group", { name: "Crew timer alert at" }).getByRole("button", { name: "Off" }).click();
+
+  // The checklist: reword one, move one, remove one, add one.
+  await sheet.getByText("MAYDAY checklist (7)").click();
+  await sheet.getByLabel("Step 2").fill("Rescue team in");
+  await sheet.getByLabel("Step 2").press("Enter");
+  await sheet.getByRole("button", { name: "Move up Rescue team in" }).click();
+  await sheet.getByRole("button", { name: "Remove Tools needed" }).click();
+  await sheet.getByLabel("New step").fill("Second alarm");
+  await sheet.getByRole("button", { name: "Add to the checklist" }).click();
+  const own = [
+    "Rescue team in", "Emergency Traffic Declared", "Upgrade the assignment", "PAR on ALL crews in the hazard zone",
+    "Tactical Channel assigned for the specific fire", "Time the MAYDAY was called", "Second alarm",
+  ];
+  await expect.poll(() => sheet.locator(".steps-list input").evaluateAll((all) => all.map((x) => x.value))).toEqual(own);
+  const wide = await sheet.locator("button, input").evaluateAll((all) =>
+    all.filter((el) => el.getBoundingClientRect().right > document.documentElement.clientWidth || (el.offsetWidth && el.getBoundingClientRect().height < 39.5)).map((el) => el.getAttribute("aria-label") || el.textContent)
+  );
+  expect(wide).toEqual([]);
+  await shoot(page, info, "10-checklist");
+  await sheet.getByLabel("Your department's name (optional)").scrollIntoViewIfNeeded();
+  await shoot(page, info, "11-settings");
+  await closeSheet(page);
+
+  // All of it is still there after a restart, and in use.
+  await page.reload();
+  const title = "North Davis Fire District and Rescue Incident Tactical Worksheet";
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  await expect(page.getByText("PAR every 12 min · Crew alert off")).toBeVisible();
+  await addCrews(page);
+  await page.getByRole("button", { name: "Start incident" }).click();
+  // A phone on its side gives the title's room to the board.
+  if (page.viewportSize().height > 480) await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await putToWork(page, "Engine 31", "Fire Attack");
+  await page.clock.fastForward(13 * MIN);
+  await expect(page.getByRole("alert")).toContainText("PAR due: 12 minutes");
+  await shoot(page, info, "12-own-name");
+  await page.getByRole("banner").getByRole("button", { name: "MAYDAY" }).click();
+  const mayday = page.getByRole("dialog", { name: "MAYDAY" });
+  const steps = () => mayday.getByRole("checkbox").evaluateAll((all) => all.map((x) => x.querySelector("span").textContent));
+  await expect.poll(steps).toEqual(own);
+  await mayday.getByRole("checkbox", { name: "Rescue team in" }).click();
+  await closeSheet(page);
+
+  // Putting the original back in the middle of it leaves this MAYDAY alone.
+  await tab(page, "Log");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await sheet.getByText("MAYDAY checklist (7)").click();
+  await sheet.getByRole("button", { name: "Put the original checklist back" }).click();
+  await expect(sheet.getByLabel("Step 1")).toHaveValue("Emergency Traffic Declared");
+  await closeSheet(page);
+  await page.getByRole("banner").getByRole("button", { name: /^MAYDAY/ }).click();
+  await expect.poll(steps).toEqual(own);
+  await expect(mayday.getByRole("checkbox", { name: "Rescue team in" })).toBeChecked();
+});
+
+test("what the first published version saved still opens", async ({ page }) => {
+  const old = JSON.parse(await readFile("tests/fixtures/saved-by-first-version.json", "utf8"));
+  await page.clock.install({ time: old.savedAt + 2 * MIN });
+  await page.addInitScript((storage) => {
+    if (localStorage.length) return;
+    for (const [key, value] of Object.entries(storage)) localStorage.setItem(key, value);
+  }, old.storage);
+  await page.goto("/");
+  // The incident that was on, with its timers and its MAYDAY.
+  await expect(page.getByRole("button", { name: /^Engine 31, 06:/ })).toBeVisible();
+  await page.getByRole("banner").getByRole("button", { name: /^MAYDAY/ }).click();
+  const mayday = page.getByRole("dialog", { name: "MAYDAY" });
+  await expect(mayday.getByRole("checkbox")).toHaveCount(7);
+  await expect(mayday.getByRole("checkbox", { name: /RIT Deployed/ })).toBeChecked();
+  await mayday.getByRole("button", { name: "MAYDAY cleared" }).click();
+  await mayday.getByRole("button", { name: "Tap again: cleared" }).click();
+  await openLog(page);
+  await expect(page.getByText("Power company called")).toBeVisible();
+  await page.getByRole("button", { name: "End incident" }).click();
+  await page.getByRole("dialog", { name: "End this incident?" }).getByRole("button", { name: "End incident" }).click();
+  await page.getByRole("button", { name: "Back to start" }).click();
+  // Its crews and settings, and the incident that was over.
+  await expect(page.getByRole("button", { name: /^Truck 31/ })).toBeVisible();
+  await expect(page.getByText("PAR every 10 min · Crew alert at 18 min")).toBeVisible();
+  await page.getByRole("button", { name: /^House fire/ }).click();
+  await expect(page.getByText("MAYDAY, Tools needed: not done")).toBeVisible();
+});
+
 test("the size-up, the log and the shared report", async ({ page, browserName }, info) => {
   await startIncident(page);
   await tab(page, "Size-Up");
@@ -179,7 +281,6 @@ test("the size-up, the log and the shared report", async ({ page, browserName },
     page.getByRole("button", { name: "Save as a file" }).click(),
   ]);
   expect(file.suggestedFilename()).toBe("2026-12-24-house-fire.txt");
-  const { readFile } = await import("node:fs/promises");
   const text = await readFile(await file.path(), "utf8");
   expect(text).toContain("Power company called");
   expect(text).toContain("Declare Strategy: Offensive");

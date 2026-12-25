@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createClock, formatClock, formatElapsed, formatTimer } from "../src/core/time.js";
+import { createClock, formatClock, formatElapsed, formatTimer, parseMinutes } from "../src/core/time.js";
+
+test("typed minutes are a whole number or nothing", () => {
+  for (const [typed, minutes] of [["12", 12], [" 7 ", 7], ["0", 0], ["007", 7], ["999", 999]]) assert.equal(parseMinutes(typed), minutes);
+  for (const typed of ["", " ", "12.5", "-5", "1e3", "ten", "12 min", "1000", null]) assert.equal(parseMinutes(typed), null);
+});
 
 test("times of day say AM and PM correctly at every hour", () => {
   const said = Array.from({ length: 24 }, (_, h) => formatClock(new Date(2026, 0, 1, h, 7).getTime()));

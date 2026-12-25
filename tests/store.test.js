@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import { MAYDAY_STEPS } from "../src/core/constants.js";
 import { crewTimer, dueAlerts } from "../src/core/incident.js";
 import { buildReport, reportFileName } from "../src/core/report.js";
 import { createStorage, openStorage } from "../src/core/storage.js";
@@ -213,6 +215,99 @@ test("reopening works even after the phone's clock was set back", () => {
   assert.equal(crewTimer(again.getView().incident, again.getView().incident.units.E31, again.now()).state, "running");
 });
 
+// A sample of everything the first published version saved on a phone: settings,
+// crews, an assignment list, an incident that is over and one in a MAYDAY.
+const old = JSON.parse(readFileSync(new URL("./fixtures/saved-by-first-version.json", import.meta.url)));
+const openOld = () => {
+  const phone = fakePhone(fakeArea(new Map(Object.entries(old.storage))));
+  phone.wall = old.savedAt + 2 * MIN;
+  return { phone, app: phone.openApp() };
+};
+const texts = (s) => s.log.map((e) => e.text);
+
+test("everything saved by the first published version still opens", () => {
+  const { phone, app } = openOld();
+  const view = app.getView();
+  assert.deepEqual(
+    [view.settings.parEvery, view.settings.crewAlert, view.settings.elapsedEvery, view.settings.sound, view.settings.department],
+    [10, 18, 5, true, ""]
+  );
+  assert.deepEqual(view.roster.map((r) => [r.name, r.people]), [["Engine 31", 4], ["Truck 31", 3], ["Engine 51", 3]]);
+  assert.equal(view.tasks.at(-1).name, "Hydrant");
+  assert.equal(view.tasks.length, 32);
+
+  // The incident that was on is still on, with its timers and its MAYDAY.
+  const now = view.incident;
+  assert.equal(now.name, "Barn fire");
+  assert.deepEqual(texts(now), old.logs["Barn fire"]);
+  assert.equal(crewTimer(now, now.units["Engine 31"], app.now()).ms, 6 * MIN);
+  assert.equal(now.cards["card-2"].taskId, "hydrant");
+  assert.deepEqual(now.maydays[0].list, MAYDAY_STEPS);
+  assert.ok(now.maydays[0].steps.rit);
+  app.log("maydayStep", { maydayId: "m2", key: "upgrade", on: true });
+  assert.equal(app.getView().incident.log.at(-1).text, "MAYDAY, Upgrade the assignment: done");
+
+  // The one that was over reads word for word as it did.
+  const [past] = view.past;
+  assert.deepEqual(texts(past), old.logs["House fire"]);
+  assert.match(buildReport(past, app.now()), /^Fire Incident Tactical Worksheet\n[^]*NOT ACCOUNTED FOR WHEN THE INCIDENT ENDED\nEngine 31/);
+  assert.ok(phone.openApp().getView().incident);
+});
+
+const OWN = [
+  { key: "locate", label: "Locate the crew" },
+  { key: "rit", label: "Send the rescue team" },
+  { key: "time", label: "Time it was called" },
+];
+
+test("a department's own checklist is remembered, and used by the next MAYDAY", () => {
+  const { app, phone } = startedApp();
+  app.changeMaydaySteps(OWN);
+  const again = phone.openApp();
+  assert.deepEqual(again.getView().maydaySteps, OWN);
+  again.log("maydayStart", { maydayId: "m1", steps: again.getView().maydaySteps });
+  again.log("maydayStep", { maydayId: "m1", key: "locate", on: true });
+  const s = again.getView().incident;
+  assert.deepEqual(s.maydays[0].list, OWN);
+  assert.ok(s.maydays[0].steps.time);
+  assert.equal(s.log.at(-1).text, "MAYDAY, Locate the crew: done");
+});
+
+test("changing the checklist changes no MAYDAY that was already called", () => {
+  const { app, phone, board } = startedApp();
+  app.log("maydayStart", { maydayId: "m1", steps: app.getView().maydaySteps });
+  app.log("maydayStep", { maydayId: "m1", key: "rit", on: true });
+  // In the middle of it, somebody rewords one step and removes the rest.
+  app.changeMaydaySteps(OWN);
+  assert.deepEqual(board().maydays[0].list, MAYDAY_STEPS);
+  app.log("maydayStep", { maydayId: "m1", key: "tools", on: true });
+  app.log("maydayStep", { maydayId: "m1", key: "rit", on: false });
+  const said = ["MAYDAY, RIT Deployed: done", "MAYDAY, Tools needed: done", "MAYDAY, RIT Deployed: not done"];
+  assert.deepEqual(texts(board()).slice(-3), said);
+  app.log("maydayClear", { maydayId: "m1" });
+  app.log("end");
+  const later = phone.openApp();
+  assert.deepEqual(texts(later.getView().past[0]).slice(-5, -2), said);
+  // Nor one from before the list could be edited.
+  const { app: first } = openOld();
+  first.changeMaydaySteps(OWN);
+  assert.deepEqual(texts(first.getView().past[0]), old.logs["House fire"]);
+  assert.deepEqual(first.getView().incident.maydays[0].list, MAYDAY_STEPS);
+});
+
+test("a department's name is on its worksheet and its logs, and not on older ones", () => {
+  const { app, board, phone } = startedApp();
+  app.log("end");
+  app.close();
+  app.changeSettings({ department: "Layton City Fire" });
+  app.start({ units: [] });
+  assert.match(buildReport(board(), app.now()), /^Layton City Fire Incident Tactical Worksheet\n/);
+  assert.match(buildReport(app.getView().past[0], app.now()), /^Fire Incident Tactical Worksheet\n/);
+  app.changeSettings({ department: "" });
+  assert.equal(board().log.at(-1).text, "Settings changed: department name removed");
+  assert.equal(phone.openApp().getView().settings.department, "");
+});
+
 test("settings, the crew list and the assignment list are remembered", () => {
   const phone = fakePhone();
   const app = phone.openApp();
@@ -248,7 +343,7 @@ test("the shared report has the times, the PARs, the MAYDAY and every entry", ()
   app.log("end");
   const text = buildReport(board(), app.now());
   for (const part of [
-    "Syracuse Fire Incident Tactical Worksheet",
+    "Fire Incident Tactical Worksheet",
     "Started: 12/24/2026 2:05:00 PM",
     "Ended: 12/24/2026 2:21:00 PM",
     "Length: 00:16:00",

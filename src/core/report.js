@@ -1,6 +1,6 @@
 // The incident as plain text, for sharing after the fire.
 
-import { APP_TITLE, BENCHMARKS, SIZE_UP } from "./constants.js";
+import { BENCHMARKS, SIZE_UP, worksheetTitle } from "./constants.js";
 import { isActive, missingCrews, parSummary } from "./incident.js";
 import { formatClock, formatDate, formatElapsed, formatTimer } from "./time.js";
 
@@ -11,7 +11,7 @@ const at = (t) => formatClock(t, { seconds: true });
 
 export function buildReport(s, now) {
   const end = s.endedAt ?? now;
-  const lines = [APP_TITLE, ""];
+  const lines = [worksheetTitle(s.settings.department), ""];
   const add = (label, value) => value && lines.push(`${label}: ${value}`);
   const section = (title, rows) => rows.length && lines.push("", title, ...rows);
 

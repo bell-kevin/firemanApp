@@ -1,13 +1,16 @@
-// What is printed on the worksheet. The wording and the times are the ones the
-// app has always had. They match the Davis County, Utah, Field Operations Guide
-// (2022): notices every 5 minutes, a PAR every 20 minutes, a PAR at each
-// benchmark, and the ERUPT-T-T list for a MAYDAY.
+// What is printed on the worksheet before a department makes it its own. The
+// starting values match the Davis County, Utah, Field Operations Guide (2022):
+// notices every 5 minutes, a PAR every 20 minutes, a PAR at each benchmark, and
+// the ERUPT-T-T list for a MAYDAY.
 
-export const APP_TITLE = "Syracuse Fire Incident Tactical Worksheet";
+// A department that adds its name gets it in the title.
+export const worksheetTitle = (department) => `${department || "Fire"} Incident Tactical Worksheet`;
 
 export const MINUTE = 60 * 1000;
 
 export const DEFAULT_SETTINGS = {
+  // The department's own name for the title of the worksheet and of its logs.
+  department: "",
   // Minutes between the marks on the elapsed time strip. 0 turns them off.
   elapsedEvery: 5,
   // Minutes between PARs. 0 turns the clock reminder off; benchmarks and a
@@ -19,13 +22,15 @@ export const DEFAULT_SETTINGS = {
   sound: true,
 };
 
+// The minutes offered as buttons. Any other whole number can be typed.
 export const SETTING_CHOICES = {
   elapsedEvery: [0, 5, 10],
   parEvery: [0, 10, 15, 20, 30],
   crewAlert: [0, 10, 12, 15, 18, 20, 25, 30],
 };
 
-// How long before a crew's alert its card turns amber.
+// How long before a crew's alert its card turns amber. An alert set shorter than
+// twice this turns amber halfway.
 export const CREW_WARN_BEFORE = 5 * MINUTE;
 // An alert that was acknowledged comes back after this long if the crew's timer
 // is still running.
@@ -139,6 +144,8 @@ export const BENCHMARKS = [
   { key: "lossStopped", label: "Loss Stopped" },
 ];
 
+// The checklist a department starts with. It can have its own (see store.js), and
+// each MAYDAY keeps the list it was called with. "time" ticks itself.
 export const MAYDAY_STEPS = [
   { key: "emergencyTraffic", label: "Emergency Traffic Declared" },
   { key: "rit", label: "RIT Deployed" },
