@@ -11,7 +11,8 @@ self.addEventListener("install", (event) => {
     caches.open(CACHE).then((cache) => cache.addAll(FILES.map((f) => new Request(f, { cache: "reload" }))))
   );
   // A newer version waits here. It never takes over by itself, because that
-  // could happen in the middle of an incident. The page says when.
+  // could happen in the middle of an incident. The page says when. Once every
+  // page of the app is closed, the browser lets it in at the next opening.
 });
 
 self.addEventListener("message", (event) => {

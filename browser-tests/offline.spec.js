@@ -148,7 +148,7 @@ test("the app never reloads under somebody's hands", async ({ page }) => {
   s.close();
 });
 
-test("a newer version never takes over during an incident", async ({ page }) => {
+test("a newer version never takes over while an incident is open", async ({ page }) => {
   const s = await site();
   await page.goto(s.url);
   await expect(page.getByText("it opens with no signal")).toBeVisible();
@@ -162,7 +162,7 @@ test("a newer version never takes over during an incident", async ({ page }) => 
   await page.waitForTimeout(1000);
   await expect(page.getByRole("region", { name: "Enroute" })).toBeVisible();
   expect(await served(page)).toBe("");
-  // Not even when it is closed and opened again.
+  // Not even when the page is loaded again.
   await page.reload();
   await page.waitForTimeout(1000);
   expect(await served(page)).toBe("");
@@ -177,5 +177,32 @@ test("a newer version never takes over during an incident", async ({ page }) => 
   await page.reload();
   await expect(page.getByRole("button", { name: "Start incident" })).toBeVisible();
   await expect.poll(() => served(page).catch(() => "loading")).toBe("next");
+  s.close();
+});
+
+test("closed completely in the middle of an incident, the app may open newer, with the incident still on", async ({ page, context }) => {
+  const s = await site();
+  await page.goto(s.url);
+  await expect(page.getByText(canSave)).toBeVisible();
+  await addCrews(page);
+  await page.getByRole("button", { name: "Start incident" }).click();
+  await page.getByRole("button", { name: /^Engine 31/ }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Fire Attack", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Start timer" }).click();
+  s.publish("next");
+  await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()));
+  await page.waitForFunction(() => navigator.serviceWorker.getRegistration().then((r) => Boolean(r.waiting)));
+  // Another page of the same site, outside the app, sees when the browser lets it in.
+  const beside = await context.newPage();
+  await beside.goto(new URL("/elsewhere.html", s.url).href);
+  await page.close();
+  await beside.waitForFunction(() =>
+    navigator.serviceWorker.getRegistration("/firemanApp/").then((r) => !r.waiting && r.active?.state === "activated")
+  );
+
+  const again = await context.newPage();
+  await again.goto(s.url);
+  await expect(again.getByRole("button", { name: /^Engine 31, 00:/ })).toBeVisible();
+  expect(await served(again)).toBe("next");
   s.close();
 });

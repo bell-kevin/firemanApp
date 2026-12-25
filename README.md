@@ -48,8 +48,9 @@ The first screen says so when something is wrong:
 - **"This browser can't save the app":** it would not open without a signal. Use Chrome, or Safari on an iPhone.
 - **"This browser is not saving your crews or logs":** everything is lost when you close it. Use another browser.
 
-A newer version never takes over during an incident. It waits until you open the app
-with no incident on.
+A newer version never replaces the app while you have it open during an incident. If you
+close the app completely and open it again, you may get the newer version. The incident
+is still on it, with its timers.
 
 ## Set it up for your department
 
