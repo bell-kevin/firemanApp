@@ -1,11 +1,61 @@
-# help fireman keep track of fire statistics
-help fireman keep track of fire stats.
+# Syracuse Fire Incident Tactical Worksheet
 
-Syracuse, Utah
+An electronic version of the worksheet an incident commander fills in at a fire.
+It runs in the browser on a tablet, a phone or a computer. Made for Syracuse, Utah.
 
-![p](https://github.com/bell-kevin/firemanApp/blob/main/screenshots/fit2.PNG)
+**This is an aid, not an accountability system.** Keep using your department's own
+tags, boards and radio procedures. A phone can break, lock or run out of battery.
 
-![p](https://github.com/bell-kevin/firemanApp/blob/main/screenshots/fit.PNG)
+![The worksheet on a tablet, with five crews at work](screenshots/tablet.png)
+
+<img src="screenshots/phone.png" alt="The same incident on a phone" width="280">
+
+## What it does
+
+- **Crews:** add your own, with the number of people on each. They move from Enroute to Ready For Assignment, to a card, to Rehab.
+- **Assignments:** tap a crew and then what it will do, or drag either one onto a card. Two crews can share an assignment.
+- **Crew timers:** each crew has its own. It turns amber 5 minutes before the alert and red at the alert, and the alert comes back every 5 minutes until the crew is out.
+- **PAR:** a reminder every 20 minutes, at each benchmark, when the strategy changes, when crews are ordered out, and for a MAYDAY. Crews are checked off one by one.
+- **MAYDAY:** one tap starts a clock and the worksheet's checklist, with room for who, where, what and air.
+- **Log:** everything is written down with the time. Share it, copy it or save it as a file afterwards.
+
+Every entry is saved on the device the moment it is made. Closing the app, a locked
+screen or a restart doesn't lose the incident, and the timers are still right.
+
+## What it can't do
+
+- It can't sound a reminder while the phone is locked or another app is in front. It keeps the screen on during an incident, where the browser allows that. A reminder that came due in the meantime shows as soon as the app is back.
+- A crew's timer counts time. It doesn't know how much air the crew has left.
+- Nothing is sent anywhere, so two phones don't share a board.
+- An iPhone can clear a website's saved data after a week without a visit. Share the logs you want to keep.
+
+## Set it to your department's rules
+
+PAR interval, crew timer alert, elapsed time marks and the assignment list are in
+Settings. They start with the worksheet's own values:
+
+| Setting | Starts at | Where it comes from |
+| --- | --- | --- |
+| Elapsed time marks | 5 minutes | The original worksheet, and the Davis County guide |
+| PAR | 20 minutes | The original worksheet, and the Davis County guide |
+| Crew timer alert | 20 minutes | **Nobody's rule.** Set your own |
+
+The worksheet follows the *Field Operations Guide* (2022) for Davis County, Utah, as
+[published by South Davis Metro Fire](https://www.sdmetrofire.gov/_files/ugd/39b2d8_adf07f7ac9164d5a81fb3cf1db74c1b0.pdf):
+its size-up, benchmarks, 5 and 20 minute notices, and ERUPT-T-T list for a MAYDAY.
+Other departments differ. [Lehi](https://lehi-ut.gov/wp-content/uploads/2024/05/Accountability-PAR.pdf)
+also recommends 20 minutes, and [Nelson County, Virginia](https://www.nelsoncounty-va.gov/wp-content/uploads/2024/05/02-002-Par-Checks.pdf)
+calls for a PAR every 10.
+
+## Run it
+
+```sh
+npm install
+npm run dev
+```
+
+`npm test` checks the timers and the log. `npm run test:browser` uses the app in a
+real browser, after `npx playwright install`.
 
 == We're Using GitHub Under Protest ==
 
