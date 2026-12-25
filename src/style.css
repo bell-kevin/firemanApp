@@ -1,0 +1,1384 @@
+/* The worksheet's own colors: red title, white size-up, gray and cyan columns,
+   yellow MAYDAY list, green board, white cards. */
+:root {
+  --red: #d40000;
+  --yellow: #ffea00;
+  --cyan: #00e5ee;
+  --green: #007a1f;
+  --gray: #808080;
+  --amber: #ffb300;
+  --blue: #0033cc;
+  --ink: #000;
+  --pink: #ff8cff;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.25;
+  color: var(--ink);
+  background: #fff;
+  -webkit-text-size-adjust: 100%;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+button:disabled {
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* Buttons */
+.btn {
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 2px solid #000;
+  border-radius: 8px;
+  background: #fff;
+  font-weight: 700;
+}
+.btn:active,
+.chip:active,
+.half:active,
+.pick:active,
+.tick:active {
+  background: #d6e4ff;
+}
+.btn:disabled {
+  opacity: 0.45;
+}
+.btn.go {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+.btn.stop {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+.btn.wide {
+  width: 100%;
+}
+.btn.wide + .btn {
+  margin-top: 8px;
+}
+.btn.small {
+  min-height: 40px;
+  padding: 4px 12px;
+}
+.btn[aria-pressed="true"] {
+  background: #000;
+  color: #fff;
+}
+.btn.asked {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+
+/* Crews and assignments */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-height: 48px;
+  padding: 4px 12px;
+  border: 3px solid #000;
+  border-radius: 10px;
+  background: #fff;
+  font-weight: 700;
+  text-align: left;
+  -webkit-touch-callout: none;
+}
+.chip small,
+.half small {
+  font-size: 0.85em;
+  font-weight: 600;
+}
+.chip em {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #000;
+  color: #fff;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.chip.crew {
+  border-color: var(--pink);
+}
+.chip.task {
+  border-color: var(--red);
+}
+.chip.task.outside {
+  border-color: var(--yellow);
+}
+.chip.given {
+  background: #dfe9ff;
+}
+.chip.add {
+  border: 2px dashed #000;
+}
+.chip.soon em {
+  background: var(--amber);
+  color: #000;
+}
+.chip.over {
+  background: var(--red);
+  color: #fff;
+}
+.chip[aria-pressed="true"] {
+  background: #000;
+  color: #fff;
+}
+.chip.lost {
+  background: #ffd6d6;
+  color: #000;
+}
+.no-par {
+  color: var(--red);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.none {
+  align-self: center;
+  opacity: 0.75;
+}
+
+/* The page */
+.board {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  overflow: hidden;
+}
+.head {
+  flex: none;
+  padding: 6px 10px 8px;
+  border-bottom: 2px solid #000;
+  background: #fff;
+}
+.head h1 {
+  color: var(--red);
+  font-size: clamp(0.8rem, 3.9vw, 1.9rem);
+  text-align: center;
+}
+.head-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+.clock,
+.par-button,
+.mayday-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 60px;
+  padding: 2px 4px;
+  border: 2px solid #000;
+  border-radius: 8px;
+  background: #fff;
+  min-width: 0;
+}
+.clock {
+  flex: 1.5;
+  border-color: var(--red);
+  background: #eee;
+}
+.clock strong {
+  font-size: clamp(1.25rem, 6.4vw, 1.6rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.clock span,
+.par-button span {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.clock .date {
+  display: none;
+  font-style: normal;
+}
+.par-button {
+  flex: 1;
+}
+.par-button strong,
+.mayday-button strong {
+  font-size: clamp(0.95rem, 4.4vw, 1.15rem);
+  white-space: nowrap;
+}
+.par-button span {
+  font-variant-numeric: tabular-nums;
+}
+.par-button.missing span {
+  color: var(--red);
+  font-weight: 700;
+}
+.par-button.due {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+.par-button.open {
+  background: var(--amber);
+}
+.mayday-button {
+  flex: 1;
+  border-color: var(--red);
+  background: var(--red);
+  color: #fff;
+}
+.mayday-button.on {
+  background: var(--yellow);
+  color: #000;
+  font-variant-numeric: tabular-nums;
+}
+.head-more {
+  display: none;
+  gap: 8px;
+}
+.in-mayday .head {
+  background: var(--red);
+}
+.in-mayday .head h1 {
+  color: #fff;
+}
+.in-mayday .par-button.due {
+  background: #fff;
+  border-color: #000;
+  color: var(--red);
+}
+
+.alerts {
+  flex: none;
+  max-height: 45%;
+  overflow-y: auto;
+}
+.alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 2px solid #000;
+  text-align: left;
+}
+.alert p {
+  flex: 1;
+}
+.alert.par,
+.alert.crew,
+.alert.missing,
+.alert.bad {
+  background: var(--red);
+  color: #fff;
+}
+.alert .btn {
+  flex: none;
+  color: #000;
+}
+.alert .btn.go {
+  background: var(--yellow);
+  border-color: #000;
+}
+.alert .btn.asked {
+  background: #000;
+  border-color: #fff;
+  color: #fff;
+}
+.alert.missing {
+  flex-wrap: wrap;
+}
+.alert.missing p {
+  flex: 1 1 220px;
+}
+.alert.missing .btn {
+  flex: 1 0 auto;
+  padding: 8px 10px;
+}
+.alert.quiet {
+  background: #fff3c4;
+  font-size: 0.9rem;
+}
+
+.panels {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.panel {
+  padding: 10px;
+}
+.panel h2 {
+  margin-bottom: 8px;
+  font-size: 1.1rem;
+}
+.panel h3 {
+  margin: 10px 0 6px;
+  font-size: 1rem;
+}
+
+.tabs {
+  display: flex;
+  flex: none;
+  border-top: 2px solid #000;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.tabs button {
+  flex: 1;
+  min-height: 54px;
+  border: 0;
+  border-right: 1px solid #000;
+  background: #fff;
+  font-weight: 700;
+}
+.tabs button[aria-pressed="true"] {
+  background: #000;
+  color: #fff;
+}
+
+/* Size-up */
+.line {
+  padding: 4px 0;
+  border-top: 1px solid #bbb;
+}
+.line-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tick,
+.pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 4px 8px 4px 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+}
+.tick i,
+.steps i,
+.pick i {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 2px solid #000;
+  background: #fff;
+}
+.pick i {
+  border-radius: 50%;
+}
+[aria-checked="true"] > i {
+  background: var(--red);
+  box-shadow: inset 0 0 0 4px #fff;
+}
+.pick[aria-pressed="true"] i {
+  background: var(--blue);
+  box-shadow: inset 0 0 0 4px #fff;
+}
+.picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  padding-left: 16px;
+}
+.written {
+  padding: 0 0 6px 36px;
+  font-size: 0.9rem;
+}
+.fields {
+  display: grid;
+  gap: 8px;
+  padding: 4px 0 8px;
+}
+.field {
+  display: block;
+}
+.field > span {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.field input,
+.field textarea,
+.note-form input {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 10px;
+  border: 2px solid #000;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 1rem;
+}
+
+/* Columns */
+.enroute,
+.todo,
+.done {
+  background: var(--gray);
+}
+.ready {
+  background: var(--cyan);
+}
+.column > .btn {
+  margin-top: 8px;
+}
+
+/* MAYDAY list */
+.maydays {
+  padding: 0;
+  background: var(--yellow);
+}
+.maydays-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 10px;
+  border: 0;
+  background: var(--red);
+  color: #fff;
+  font-weight: 700;
+}
+.steps li {
+  border-top: 1px solid #000;
+  background: var(--yellow);
+}
+.steps li > span {
+  display: block;
+  padding: 6px 10px;
+}
+.steps b {
+  color: var(--red);
+}
+.steps button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 4px 10px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.steps button:disabled {
+  opacity: 1;
+}
+.steps time {
+  margin-left: auto;
+  font-weight: 700;
+}
+
+/* Crews at work */
+.work {
+  padding: 10px;
+  background: var(--green);
+}
+.marks {
+  margin-bottom: 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #d9d9d9;
+}
+.benchmarks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+}
+.benchmarks .pick {
+  line-height: 1.1;
+}
+.orders {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 6px;
+}
+.benchmarks .pick small,
+.strip small {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.btn.out {
+  border-color: var(--red);
+}
+.strip {
+  display: flex;
+  justify-content: space-between;
+  max-width: 460px;
+  margin-top: 6px;
+  font-size: clamp(0.78rem, 3.6vw, 1rem);
+  font-weight: 700;
+}
+.strip small {
+  font-size: 0.7em;
+}
+.strip span {
+  text-align: center;
+}
+.strip .par {
+  color: var(--red);
+}
+.strip .passed {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 5px;
+  border: 3px solid transparent;
+  border-radius: 4px;
+  background: #fff;
+}
+.half {
+  display: flex;
+  flex: 1 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 8px;
+  min-height: 48px;
+  padding: 3px 6px;
+  border: 2px solid #000;
+  background: #fff;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  -webkit-touch-callout: none;
+}
+.half + .half {
+  border-top: 0;
+}
+.half.fire {
+  border-color: var(--red);
+  border-bottom: 2px solid var(--red);
+}
+.half.outside {
+  border-color: #c9b800;
+  border-bottom: 2px solid #c9b800;
+}
+.half.crew {
+  font-size: 1.15rem;
+}
+.need {
+  color: var(--red);
+  font-size: 0.95rem;
+}
+.card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 5px;
+}
+.since {
+  font-size: 0.85rem;
+}
+.timer {
+  min-width: 84px;
+  min-height: 48px;
+  border: 2px solid var(--blue);
+  border-radius: 8px;
+  background: #eee;
+  font-size: 1.2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.timer:disabled {
+  visibility: hidden;
+}
+.timer.running {
+  background: #fff;
+  border-color: #000;
+}
+.card.soon {
+  border-color: var(--amber);
+}
+.timer.soon {
+  background: var(--amber);
+  border-color: #000;
+}
+.card.over {
+  border-color: var(--red);
+}
+.timer.over {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+.timer.stopped {
+  color: #555;
+}
+.card.lost {
+  border-color: var(--red);
+  background: #ffd6d6;
+}
+.card.down {
+  outline: 5px solid var(--yellow);
+  background: var(--red);
+}
+.add-card {
+  align-items: center;
+  justify-content: center;
+  min-height: 72px;
+  border: 3px dashed #fff;
+  background: none;
+  color: #fff;
+  font-weight: 700;
+}
+
+/* Log */
+.note-form {
+  display: flex;
+  gap: 8px;
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.log li {
+  display: grid;
+  grid-template-columns: 6.6em 4.6em 1fr;
+  gap: 6px;
+  padding: 7px 0;
+  border-top: 1px solid #bbb;
+  font-size: 0.95rem;
+}
+.log time,
+.log .at {
+  font-variant-numeric: tabular-nums;
+}
+.log .at {
+  color: #444;
+}
+.log .is-mayday {
+  background: #ffe1e1;
+  font-weight: 700;
+}
+.log .undone {
+  color: #555;
+  text-decoration: line-through;
+}
+.hint {
+  margin: 6px 0;
+  color: #333;
+  font-size: 0.9rem;
+}
+
+/* Sheets */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(0 0 0 / 55%);
+}
+.sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 760px;
+  max-height: calc(100% - env(safe-area-inset-top) - 24px);
+  border-radius: 14px 14px 0 0;
+  background: #fff;
+}
+.sheet:focus {
+  outline: none;
+}
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 2px solid #000;
+}
+.sheet-head h2 {
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.sheet-body {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 14px 18px;
+  overflow-y: auto;
+}
+.sheet-body h3 {
+  margin: 14px 0 6px;
+  font-size: 1rem;
+}
+.sheet-foot {
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  border-top: 2px solid #000;
+}
+.sheet-foot .btn {
+  flex: 1;
+}
+.sheet.mayday .sheet-head {
+  background: var(--red);
+  color: #fff;
+}
+.sheet.mayday .sheet-head .btn {
+  color: #000;
+}
+.sheet.mayday .steps {
+  margin: 10px 0;
+  border: 2px solid #000;
+}
+.mayday-clock,
+.big-timer > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.mayday-clock strong,
+.big-timer strong {
+  font-size: 3rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.mayday-clock strong {
+  color: var(--red);
+}
+.big-timer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px;
+  border: 3px solid #000;
+  border-radius: 10px;
+}
+.big-timer > div {
+  grid-column: 1 / -1;
+}
+.big-timer.soon {
+  background: var(--amber);
+}
+.big-timer.over {
+  background: var(--red);
+  color: #fff;
+}
+.big-timer.over .btn {
+  color: #000;
+}
+.big-timer.over .btn.go {
+  background: #fff;
+  border-color: #000;
+}
+.choices {
+  margin: 12px 0;
+}
+.choices-label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 700;
+}
+.choices-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+}
+.stepper span {
+  font-weight: 700;
+}
+.stepper .btn {
+  width: 56px;
+  font-size: 1.4rem;
+}
+.stepper strong {
+  min-width: 2ch;
+  font-size: 1.5rem;
+  text-align: center;
+}
+.crew-form {
+  display: grid;
+  gap: 8px;
+}
+.par-total {
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+}
+.par-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px;
+  border: 2px solid #000;
+  border-radius: 8px;
+}
+.par-list li {
+  flex-wrap: wrap;
+}
+.par-list li > div {
+  flex: 1 1 120px;
+}
+.par-list b {
+  display: block;
+  font-size: 1.15rem;
+}
+.par-list .btn {
+  min-height: 56px;
+}
+.par-list .yes {
+  min-width: 84px;
+}
+.par-list .ok {
+  background: #d8f5df;
+}
+.par-list .ok .yes {
+  background: var(--green);
+  border-color: var(--green);
+}
+.par-list .missing {
+  background: #ffd6d6;
+}
+.par-list .missing .no {
+  background: var(--red);
+  border-color: var(--red);
+}
+.par-list + .btn {
+  margin-top: 10px;
+}
+.plain li {
+  padding: 6px 0;
+  border-top: 1px solid #bbb;
+}
+.warn {
+  margin-bottom: 8px;
+  color: var(--red);
+}
+.edit-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-top: 1px solid #bbb;
+}
+.edit-list li > span:not(.dot) {
+  flex: 1;
+}
+.dot {
+  width: 16px;
+  height: 16px;
+  border: 1px solid #000;
+  border-radius: 50%;
+  background: var(--red);
+}
+.dot.outside {
+  background: var(--yellow);
+}
+summary {
+  min-height: 48px;
+  padding: 12px 0;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* What the last tap did */
+.toast {
+  position: fixed;
+  right: 10px;
+  bottom: calc(64px + env(safe-area-inset-bottom));
+  left: 10px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 8px 8px 8px 14px;
+  border-radius: 10px;
+  background: #000;
+  color: #fff;
+}
+.toast .btn {
+  color: #000;
+}
+
+/* Dragging */
+.ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 50%);
+  opacity: 0.95;
+  pointer-events: none;
+}
+.dragged {
+  opacity: 0.35;
+}
+.drop-here {
+  outline: 5px solid var(--blue);
+  outline-offset: -2px;
+}
+body.dragging {
+  cursor: grabbing;
+}
+body.dragging .toast {
+  visibility: hidden;
+}
+
+/* Start and end */
+.start {
+  height: 100%;
+  padding: calc(12px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+}
+.start > * {
+  max-width: 760px;
+  margin-right: auto;
+  margin-left: auto;
+}
+.start h1 {
+  color: var(--red);
+  font-size: clamp(1.3rem, 5vw, 1.9rem);
+  text-align: center;
+}
+.start h2 {
+  font-size: 1.2rem;
+}
+.start h3 {
+  margin: 12px 0 6px;
+}
+.notice {
+  margin-top: 10px;
+  margin-bottom: 0;
+  padding: 10px 12px;
+  border: 2px solid #000;
+  background: var(--yellow);
+}
+.start-box {
+  margin-top: 14px;
+  padding: 12px;
+  border: 2px solid #000;
+  border-radius: 10px;
+}
+.start-button {
+  min-height: 64px;
+  margin-top: 8px;
+  font-size: 1.3rem;
+}
+.rules {
+  margin-top: 10px;
+}
+.past li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid #bbb;
+}
+.past-open {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 56px;
+  justify-content: center;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.alerts .alert + .alert {
+  border-top: 0;
+}
+
+/* A phone shows one part at a time, the crews at work first. */
+@media (max-width: 999px) {
+  .board[data-tab="board"] :is(.sizeup, .maydays, .logpanel),
+  .board[data-tab="sizeup"] :is(.enroute, .ready, .bottom, .logpanel),
+  .board[data-tab="log"] .band {
+    display: none;
+  }
+  .band {
+    display: flex;
+    flex-direction: column;
+  }
+  .board[data-tab="board"] .panels {
+    display: flex;
+    flex-direction: column;
+  }
+  .board[data-tab="board"] .bottom {
+    display: contents;
+  }
+  .board[data-tab="board"] .top {
+    display: grid;
+    flex: none;
+    grid-template-columns: 1fr 1fr;
+    order: 2;
+  }
+  .board[data-tab="board"] .work {
+    display: contents;
+  }
+  .cards {
+    flex: none;
+    order: 1;
+    padding: 10px;
+    background: var(--green);
+  }
+  .board[data-tab="board"] :is(.todo, .done) {
+    flex: none;
+    order: 4;
+  }
+  .ready {
+    order: -1;
+  }
+  .marks {
+    flex: none;
+    order: 3;
+    margin: 0;
+    border-top: 2px solid #000;
+    border-bottom: 2px solid #000;
+    border-radius: 0;
+  }
+  .column .chip {
+    width: 100%;
+  }
+  .column .btn {
+    width: 100%;
+  }
+  :is(.todo, .done) .chip {
+    width: auto;
+  }
+  .card.empty:not(.add-card) {
+    display: none;
+  }
+  .board[data-tab="sizeup"] .sizeup {
+    padding-bottom: 80px;
+  }
+  .done {
+    padding-bottom: 80px;
+  }
+  .logpanel {
+    padding-bottom: 80px;
+  }
+}
+
+/* The smallest phones: a crew's name gets a row to itself in a PAR. */
+@media (max-width: 360px) {
+  .par-list li > div {
+    flex-basis: 100%;
+  }
+  .par-list .btn {
+    flex: 1;
+  }
+}
+
+/* A phone on its side: the title gives its room to the board. */
+@media (max-width: 999px) and (max-height: 480px) {
+  .head h1 {
+    display: none;
+  }
+  .clock,
+  .par-button,
+  .mayday-button {
+    min-height: 48px;
+  }
+  .tabs button {
+    min-height: 44px;
+  }
+}
+
+/* A tablet or a computer shows the whole worksheet. */
+@media (min-width: 1000px) {
+  .head h1 {
+    font-size: 1.6rem;
+  }
+  .clock .date {
+    display: inline;
+  }
+  .alerts {
+    display: flex;
+    flex-wrap: wrap;
+    max-height: 30%;
+  }
+  .alert {
+    flex: 1 1 400px;
+    padding: 4px 10px;
+  }
+  .head-more {
+    display: flex;
+    align-items: center;
+  }
+  .clock {
+    flex: none;
+    min-width: 220px;
+  }
+  .par-button,
+  .mayday-button {
+    flex: none;
+    min-width: 150px;
+  }
+  .head-row {
+    align-items: stretch;
+    justify-content: center;
+  }
+  .panels {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .band {
+    display: grid;
+    min-height: 0;
+  }
+  .band > * {
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .top {
+    flex: 0 1 auto;
+    max-height: 45%;
+    grid-template-columns: 42fr 15fr 17fr 26fr;
+    border-bottom: 2px solid #000;
+  }
+  .top > * + * {
+    border-left: 2px solid #000;
+  }
+  .bottom {
+    flex: 1 1 0;
+    grid-template-columns: 25fr 11fr 64fr;
+    gap: 8px;
+    padding: 8px;
+    background: var(--green);
+  }
+  .bottom .panel {
+    border: 2px solid #000;
+  }
+  .work {
+    padding: 0;
+  }
+  .panel {
+    padding: 6px 10px;
+  }
+  .panel h2 {
+    margin-bottom: 4px;
+    text-align: center;
+  }
+  .sizeup h2 {
+    text-align: left;
+  }
+  .line {
+    padding: 0;
+  }
+  .line:not(:has(.line-head .btn)) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .picks {
+    gap: 0 8px;
+    padding-left: 8px;
+  }
+  .tick,
+  .pick {
+    gap: 6px;
+    min-height: 40px;
+  }
+  .tick i,
+  .pick i,
+  .steps i {
+    width: 22px;
+    height: 22px;
+  }
+  .written {
+    padding: 0 0 4px 28px;
+    font-size: 0.8rem;
+  }
+  .column .chip {
+    min-height: 44px;
+    padding: 2px 8px;
+    font-size: 0.95rem;
+  }
+  .column .chips {
+    gap: 6px;
+  }
+  .todo .chips {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  }
+  .todo .chip {
+    justify-content: center;
+    padding: 2px 4px;
+    font-size: 0.9rem;
+    line-height: 1.15;
+    text-align: center;
+    hyphens: auto;
+    overflow-wrap: anywhere;
+  }
+  .todo .chip span {
+    min-width: 0;
+  }
+  .maydays {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+  }
+  .maydays-head {
+    flex: none;
+  }
+  .maydays .steps {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+  .maydays .steps li {
+    display: grid;
+    flex: 1 0 auto;
+    align-items: center;
+  }
+  .maydays .steps button {
+    min-height: 40px;
+  }
+  .steps li > span {
+    padding: 2px 10px;
+    font-size: 0.95rem;
+  }
+  .marks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 14px;
+    margin-bottom: 6px;
+    padding: 2px 10px 4px;
+  }
+  .strip {
+    flex: 1 1 400px;
+    margin-top: 0;
+  }
+  .cards {
+    grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+    gap: 6px;
+  }
+  .half {
+    min-height: 44px;
+  }
+  .half.crew {
+    font-size: 1.05rem;
+  }
+  .add-card,
+  .tabs,
+  .logpanel {
+    display: none;
+  }
+  .toast {
+    bottom: 12px;
+  }
+  .backdrop {
+    align-items: center;
+  }
+  .sheet {
+    max-height: calc(100% - 40px);
+    border-radius: 14px;
+  }
+}
+
+/* A small tablet: two rows of crews with their timers matter more than the whole
+   size-up, which scrolls. */
+@media (min-width: 1000px) and (max-height: 800px) {
+  .top {
+    max-height: 38%;
+  }
+  .half {
+    min-height: 40px;
+  }
+  .half.crew {
+    font-size: 0.95rem;
+  }
+  .since {
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+  .timer {
+    min-height: 44px;
+  }
+}
+
+@media (forced-colors: active) {
+  .btn,
+  .chip,
+  .card {
+    border: 2px solid ButtonBorder;
+  }
+}
