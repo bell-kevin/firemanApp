@@ -192,7 +192,13 @@ test("closed completely in the middle of an incident, the app may open newer, wi
   s.publish("next");
   await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()));
   await page.waitForFunction(() => navigator.serviceWorker.getRegistration().then((r) => Boolean(r.waiting)));
+  // Another page of the same site, outside the app, sees when the browser lets it in.
+  const beside = await context.newPage();
+  await beside.goto(new URL("/elsewhere.html", s.url).href);
   await page.close();
+  await beside.waitForFunction(() =>
+    navigator.serviceWorker.getRegistration("/firemanApp/").then((r) => !r.waiting && r.active?.state === "activated")
+  );
 
   const again = await context.newPage();
   await again.goto(s.url);
