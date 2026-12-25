@@ -1,7 +1,7 @@
 // The incident as plain text, for sharing after the fire.
 
 import { APP_TITLE, BENCHMARKS, SIZE_UP } from "./constants.js";
-import { isActive, parSummary } from "./incident.js";
+import { isActive, missingCrews, parSummary } from "./incident.js";
 import { formatClock, formatDate, formatElapsed, formatTimer } from "./time.js";
 
 export const NOT_OFFICIAL =
@@ -61,6 +61,11 @@ export function buildReport(s, now) {
           (missing.length ? `. NOT accounted for: ${missing.join(", ")}` : "")
         );
       })
+  );
+
+  section(
+    s.endedAt ? "NOT ACCOUNTED FOR WHEN THE INCIDENT ENDED" : "NOT ACCOUNTED FOR",
+    missingCrews(s).map((c) => `${c.name}, since ${at(c.since)}`)
   );
 
   section(

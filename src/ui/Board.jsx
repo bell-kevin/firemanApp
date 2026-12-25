@@ -10,6 +10,7 @@ import {
   crewsOnTask,
   doneTasks,
   elapsedMarks,
+  missingCrews,
   openTasks,
   parStatus,
   parSummary,
@@ -141,10 +142,12 @@ export function boardActions(store, setSheet) {
       setSheet({ kind: "par" });
     },
     startMayday(unitId) {
+      const already = unitId && activeMaydays(board()).find((m) => m.unitId === unitId);
+      if (already) return setSheet({ kind: "mayday", maydayId: already.id });
       const maydayId = newId();
       store.log("maydayStart", { maydayId });
       if (unitId) store.log("maydayUnit", { maydayId, unitId });
-      setSheet({ kind: "mayday", maydayId });
+      return setSheet({ kind: "mayday", maydayId });
     },
     dropped(what, where) {
       const [kind, id, from] = what.split(":");
@@ -230,6 +233,8 @@ function ParButton({ s, ticker, actions, setSheet }) {
       return `open|${sum.total - sum.waiting} of ${sum.total}`;
     }
     if (due) return `due|${due.reason}`;
+    const missing = missingCrews(s).length;
+    if (missing) return `missing|${missing} no PAR`;
     return nextAt ? `wait|in ${formatTimer(nextAt - now + 999)}` : "wait|start one";
   });
   const [state, words] = text.split("|");
@@ -237,7 +242,7 @@ function ParButton({ s, ticker, actions, setSheet }) {
     <button
       type="button"
       className={`par-button ${state}`}
-      onClick={() => (state === "wait" ? setSheet({ kind: "par" }) : actions.startPar(state === "due" ? words : ""))}
+      onClick={() => (state === "wait" || state === "missing" ? setSheet({ kind: "par" }) : actions.startPar(state === "due" ? words : ""))}
     >
       <strong>{state === "due" ? "PAR due" : "PAR"}</strong>
       <span>{words}</span>
@@ -364,7 +369,7 @@ function CrewChip({ unit, s, ticker, setSheet }) {
   return (
     <button
       type="button"
-      className={`chip crew ${state}`}
+      className={`chip crew ${state} ${s.missing[unit.id] ? "lost" : ""}`}
       data-drag={`crew:${unit.id}`}
       data-drop={`crew:${unit.id}`}
       onClick={() => setSheet({ kind: "crew", unitId: unit.id })}
@@ -372,6 +377,7 @@ function CrewChip({ unit, s, ticker, setSheet }) {
       {unit.name}
       {unit.people ? <small>{unit.people}</small> : null}
       {read && <em>{read}</em>}
+      {s.missing[unit.id] && <b className="no-par">No PAR</b>}
     </button>
   );
 }
@@ -493,8 +499,9 @@ function CrewCard({ card, s, ticker, actions, setSheet }) {
   const open = () => setSheet({ kind: "card", cardId: card.id });
   const empty = !unit && !task;
   const down = unit && activeMaydays(s).some((m) => m.unitId === unit.id);
+  const lost = unit && s.missing[unit.id];
   return (
-    <div className={`card ${empty ? "empty" : ""} ${state} ${down ? "down" : ""}`} data-drop={`card:${card.id}`}>
+    <div className={`card ${empty ? "empty" : ""} ${state} ${lost ? "lost" : ""} ${down ? "down" : ""}`} data-drop={`card:${card.id}`}>
       <button
         type="button"
         className={`half task ${task?.group ?? ""}`}
@@ -529,7 +536,11 @@ function CardTimer({ unit, s, ticker, actions, open }) {
   const on = state !== "off" && state !== "stopped";
   return (
     <div className="card-foot">
-      <span className="since">{unit?.timer ? formatClock(unit.timer.startedAt) : ""}</span>
+      {unit && s.missing[unit.id] ? (
+        <b className="no-par">No PAR</b>
+      ) : (
+        <span className="since">{unit?.timer ? formatClock(unit.timer.startedAt) : ""}</span>
+      )}
       <button
         type="button"
         className={`timer ${state}`}

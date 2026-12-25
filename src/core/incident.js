@@ -19,7 +19,7 @@ import {
   SIZE_UP_FIELDS,
   UNIT_STATUS,
 } from "./constants.js";
-import { formatTimer } from "./time.js";
+import { formatClock, formatTimer } from "./time.js";
 
 const labelOf = (list, key) => list.find((x) => x.key === key)?.label ?? key;
 const people = (n) => (n > 0 ? ` (${n})` : "");
@@ -47,6 +47,8 @@ function emptyState() {
     pars: [],
     parRequests: [],
     parSkips: [],
+    // Crews that a finished PAR did not account for, and since when.
+    missing: {},
     maydays: [],
     acks: {},
     log: [],
@@ -181,6 +183,7 @@ const EVENTS = {
       stopTimer(unit, e.t);
       unit.status = e.to;
       unit.statusAt = e.t;
+      seenOutside(s, unit.id, e.to);
     },
     say(s, e) {
       const unit = s.units[e.unitId];
@@ -290,6 +293,7 @@ const EVENTS = {
         stopTimer(unit, e.t);
         unit.status = e.to ?? "ready";
         unit.statusAt = e.t;
+        seenOutside(s, unit.id, unit.status);
       }
       if (task && s.tasks[task] && !isTaskOnBoard(s, task)) {
         s.tasks[task].doneAt = e.done ? e.t : null;
@@ -354,8 +358,12 @@ const EVENTS = {
   // Benchmarks and orders. Each one asks for a PAR.
   benchmark: {
     apply(s, e) {
+      const label = labelOf(BENCHMARKS, e.key);
+      const before = s.benchmarks[e.key];
       s.benchmarks[e.key] = e.on ? e.t : null;
-      if (e.on) askForPar(s, e.t, labelOf(BENCHMARKS, e.key));
+      if (e.on) askForPar(s, e.t, label);
+      // Taking one back also takes back the PAR it asked for.
+      else s.parRequests = s.parRequests.filter((r) => !(r.reason === label && r.at === before));
     },
     say: (s, e) => `Benchmark: ${labelOf(BENCHMARKS, e.key)}${e.on ? "" : " taken back"}`,
   },
@@ -377,6 +385,7 @@ const EVENTS = {
         cancelledAt: null,
         unitIds: [...(e.unitIds ?? [])],
         answers: {},
+        missingBefore: {},
       });
     },
     say: (s, e) => `PAR started${e.reason ? `: ${e.reason}` : ""}`,
@@ -388,6 +397,15 @@ const EVENTS = {
       if (!par.unitIds.includes(e.unitId)) par.unitIds.push(e.unitId);
       if (e.ok === null) delete par.answers[e.unitId];
       else par.answers[e.unitId] = { ok: e.ok, people: s.units[e.unitId]?.people ?? 0, at: e.t };
+      // A missing crew that answers is found. If the answer is taken back, it is
+      // missing again, since the same moment as before.
+      if (e.ok && s.missing[e.unitId]) {
+        par.missingBefore[e.unitId] = s.missing[e.unitId];
+        delete s.missing[e.unitId];
+      } else if (!e.ok && par.missingBefore[e.unitId]) {
+        s.missing[e.unitId] = par.missingBefore[e.unitId];
+        delete par.missingBefore[e.unitId];
+      }
     },
     say(s, e) {
       const unit = s.units[e.unitId];
@@ -399,8 +417,15 @@ const EVENTS = {
   parFinish: {
     apply(s, e) {
       const par = s.pars.find((p) => p.id === e.parId);
-      if (!par) return;
+      if (!par || par.finishedAt) return;
+      // Settle who this PAR was about, so that a crew nobody called is still on
+      // its list afterwards.
+      const { crews } = parSummary(s, par);
+      par.unitIds = crews.map((c) => c.id);
       par.finishedAt = e.t;
+      for (const crew of crews) {
+        if (!crew.answer?.ok) s.missing[crew.id] ??= { since: e.t };
+      }
       for (const m of s.maydays) {
         if (isActive(m) && par.startedAt >= m.startedAt && !m.steps.par) m.steps.par = e.t;
       }
@@ -415,6 +440,13 @@ const EVENTS = {
         (missing.length ? `. NOT accounted for: ${missing.join(", ")}` : "")
       );
     },
+  },
+  // The commander has found out where a missing crew is.
+  accounted: {
+    apply(s, e) {
+      delete s.missing[e.unitId];
+    },
+    say: (s, e) => (s.units[e.unitId] ? `${unitName(s, e.unitId)}: accounted for` : null),
   },
   parCancel: {
     apply(s, e) {
@@ -548,6 +580,12 @@ function addCard(s, id) {
   s.cardOrder.push(id);
 }
 
+// Moving a crew here means that somebody has seen it outside. Being bumped off a
+// card by another crew doesn't.
+function seenOutside(s, unitId, status) {
+  if (status === "ready" || status === "rehab" || status === "released") delete s.missing[unitId];
+}
+
 const isTaskOnBoard = (s, taskId) => s.cardOrder.some((id) => s.cards[id].taskId === taskId);
 
 export const isActive = (mayday) => !mayday.clearedAt && !mayday.cancelledAt;
@@ -643,11 +681,21 @@ export function crewTimer(s, unit, now) {
   return { state: "running", ms };
 }
 
-// Crews that have to answer a PAR: everyone with an assignment, and anyone whose
-// timer is still running wherever their name happens to be.
+// Crews that have to answer a PAR: any that the last one missed, everyone with an
+// assignment, and anyone whose timer is still running wherever their name is.
 export function parCrews(s) {
-  const on = s.unitOrder.map((id) => s.units[id]).filter((u) => u.status === "assigned" || running(u));
-  return on.sort((a, b) => Number(running(b)) - Number(running(a)));
+  const first = (u) => (s.missing[u.id] ? 2 : 0) + (running(u) ? 1 : 0);
+  return s.unitOrder
+    .map((id) => s.units[id])
+    .filter((u) => u.status === "assigned" || running(u) || s.missing[u.id])
+    .sort((a, b) => first(b) - first(a));
+}
+
+export function missingCrews(s) {
+  return s.unitOrder
+    .filter((id) => s.missing[id])
+    .map((id) => ({ ...s.units[id], since: s.missing[id].since }))
+    .sort((a, b) => a.since - b.since);
 }
 
 export function parSummary(s, par) {
@@ -727,6 +775,21 @@ export function lastElapsedMark(s, now) {
 export function dueAlerts(s, now) {
   if (!s.startedAt || s.endedAt) return [];
   const alerts = [];
+  // A crew that a PAR missed stays up until it is found. Seeing the alert only
+  // quiets it for a while; it never takes it away.
+  for (const crew of missingCrews(s)) {
+    const round = Math.floor((now - crew.since) / CREW_ALERT_REPEAT);
+    const key = `missing:${crew.id}:${crew.since}:${round}`;
+    alerts.push({
+      key,
+      kind: "missing",
+      unitId: crew.id,
+      at: crew.since,
+      quiet: Boolean(s.acks[key]),
+      title: `${crew.name} is not accounted for`,
+      detail: `since ${formatClock(crew.since)}`,
+    });
+  }
   const limit = s.settings.crewAlert * MINUTE;
   if (limit) {
     for (const id of s.unitOrder) {
@@ -760,7 +823,8 @@ export function dueAlerts(s, now) {
       detail: waiting.length ? `Waiting on ${waiting.join(", ")}` : "Every crew has answered",
     });
   }
-  return alerts.sort((a, b) => (a.kind === b.kind ? a.at - b.at : a.kind === "crew" ? -1 : 1));
+  const urgency = ["missing", "crew", "par"];
+  return alerts.sort((a, b) => urgency.indexOf(a.kind) - urgency.indexOf(b.kind) || a.at - b.at);
 }
 
 export function activeMaydays(s) {

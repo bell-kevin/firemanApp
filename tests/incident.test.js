@@ -8,6 +8,7 @@ import {
   doneTasks,
   dueAlerts,
   elapsedMarks,
+  missingCrews,
   parCrews,
   parStatus,
   parSummary,
@@ -178,6 +179,129 @@ test("a crew that doesn't answer is named in the log, not counted", () => {
   assert.equal(lastLine(board()), "PAR finished: 1 of 2 crews, 4 people. NOT accounted for: T31");
 });
 
+// Runs a PAR in which only the crews in `ok` answer.
+function runPar(app, parId, ok, no = []) {
+  app.log("parStart", { parId, unitIds: [] });
+  for (const unitId of ok) app.log("parCrew", { parId, unitId, ok: true });
+  for (const unitId of no) app.log("parCrew", { parId, unitId, ok: false });
+  app.log("parFinish", { parId });
+}
+const missingNow = (app) => missingCrews(app.getView().incident).map((c) => c.id);
+
+function twoCrewsInside() {
+  const x = startedApp();
+  x.app.changeSettings({ crewAlert: 0 });
+  putToWork(x.app, "E31", "fire-attack", "card-1");
+  putToWork(x.app, "T31", "ventilation", "card-2");
+  return x;
+}
+
+test("a finished PAR leaves an alert for each crew that didn't answer or wasn't called", () => {
+  const { app, board, phone } = twoCrewsInside();
+  app.log("unitAdd", { unit: unit("E51"), status: "ready" });
+  app.log("assign", { cardId: "card-3", unitId: "E51", taskId: "search" });
+  phone.pass(20 * MIN);
+  runPar(app, "p1", ["E31"], ["T31"]); // nobody called E51
+  assert.equal(parStatus(board(), app.now()).due, null);
+  const alerts = dueAlerts(board(), app.now());
+  assert.deepEqual(alerts.map((a) => a.title), ["T31 is not accounted for", "E51 is not accounted for"]);
+  assert.equal(alerts[0].detail, "since 2:25 PM");
+  // The finished PAR still counts the crew that nobody called.
+  assert.equal(parSummary(board(), board().pars[0]).total, 3);
+  assert.deepEqual(parSummary(board(), board().pars[0]).crews.filter((c) => !c.answer?.ok).map((c) => c.id).sort(), ["E51", "T31"]);
+});
+
+test("the alert for a missing crew stays up, and sounds again every 5 minutes", () => {
+  const { app, board, phone } = twoCrewsInside();
+  runPar(app, "p1", ["E31"]);
+  const alert = () => dueAlerts(board(), app.now()).find((a) => a.kind === "missing");
+  assert.equal(alert().quiet, false);
+  app.log("ack", { key: alert().key, label: alert().title });
+  assert.equal(alert().quiet, true); // still there, only quiet
+  phone.pass(5 * MIN - 1);
+  assert.equal(alert().quiet, true);
+  phone.pass(1);
+  assert.equal(alert().quiet, false);
+  phone.sleep(3 * 60 * MIN);
+  assert.equal(alert().title, "T31 is not accounted for");
+});
+
+test("two PARs in a row: found by the second, or missing since the first", () => {
+  const found = twoCrewsInside();
+  runPar(found.app, "p1", ["E31"]);
+  found.phone.pass(2 * MIN);
+  runPar(found.app, "p2", ["E31", "T31"]);
+  assert.deepEqual(missingNow(found.app), []);
+
+  const still = twoCrewsInside();
+  const since = still.app.now();
+  runPar(still.app, "p1", ["E31"]);
+  still.phone.pass(20 * MIN);
+  runPar(still.app, "p2", [], ["T31"]); // and now E31 wasn't called
+  const crews = missingCrews(still.board());
+  assert.deepEqual(crews.map((c) => c.id), ["T31", "E31"]);
+  assert.equal(crews[0].since, since);
+  assert.equal(crews[1].since, since + 20 * MIN);
+});
+
+test("an answer in an unfinished PAR finds a crew, and taking it back loses it again", () => {
+  const { app, board, phone } = twoCrewsInside();
+  const since = app.now();
+  runPar(app, "p1", ["E31"]);
+  phone.pass(MIN);
+  app.log("parStart", { parId: "p2", unitIds: [] });
+  app.log("parCrew", { parId: "p2", unitId: "T31", ok: true });
+  assert.deepEqual(missingNow(app), []);
+  app.log("parCrew", { parId: "p2", unitId: "T31", ok: null });
+  assert.equal(missingCrews(board())[0].since, since);
+  app.undo();
+  assert.deepEqual(missingNow(app), []);
+  // Stopping a PAR half way finds nobody and loses nobody.
+  app.log("parCancel", { parId: "p2" });
+  assert.deepEqual(missingNow(app), []);
+});
+
+test("a missing crew is found by the commander's word or by coming out, and by nothing else", () => {
+  const ways = [
+    [["accounted", { unitId: "T31" }], true],
+    [["unitMove", { unitId: "T31", to: "rehab" }], true],
+    [["unitMove", { unitId: "T31", to: "ready" }], true],
+    [["unitMove", { unitId: "T31", to: "released" }], true],
+    [["clearCard", { cardId: "card-2", to: "rehab", done: true }], true],
+    [["assign", { cardId: "card-5", unitId: "T31", taskId: "search" }], false], // another card
+    [["assign", { cardId: "card-2", unitId: "E31" }], false], // bumped off its card
+    [["timerStop", { unitId: "T31" }], false],
+    [["parSkip", {}], false],
+    [["maydayStart", { maydayId: "m1" }], false],
+  ];
+  for (const [[type, data], found] of ways) {
+    const { app } = twoCrewsInside();
+    runPar(app, "p1", ["E31"]);
+    app.log(type, data);
+    assert.deepEqual(missingNow(app), found ? [] : ["T31"], `${type} ${JSON.stringify(data)}`);
+  }
+});
+
+test("a missing crew is first on the next PAR's list, even with no card and no timer", () => {
+  const { app, board } = twoCrewsInside();
+  runPar(app, "p1", ["E31"]);
+  app.log("assign", { cardId: "card-2", unitId: "E31" }); // bumps T31
+  app.log("timerStop", { unitId: "T31" });
+  assert.deepEqual(parCrews(board()).map((u) => u.id), ["T31", "E31"]);
+});
+
+test("taking back a benchmark takes back the PAR it asked for, and no other", () => {
+  const { app, board, phone } = startedApp();
+  app.log("benchmark", { key: "allClear", on: true });
+  app.log("benchmark", { key: "allClear", on: false });
+  assert.equal(parStatus(board(), app.now()).due, null);
+  app.log("benchmark", { key: "underControl", on: true });
+  phone.pass(MIN);
+  app.log("benchmark", { key: "allClear", on: true });
+  app.log("benchmark", { key: "allClear", on: false });
+  assert.equal(parStatus(board(), app.now()).due.reason, "Fire Under Control");
+});
+
 test("benchmarks, a new strategy, an order to come out and a MAYDAY each ask for a PAR", () => {
   const ask = [
     ["benchmark", { key: "allClear", on: true }, /All Clear/],
@@ -290,7 +414,7 @@ test("an entry with parts missing is reported, and the rest still shows", () => 
   const types = [
     "start", "info", "settings", "sizeUpDone", "sizeUpChoice", "sizeUpText", "unitAdd", "unitEdit", "unitMove",
     "assign", "taskOff", "clearCard", "cardAdd", "taskAdd", "taskDone", "timerStart", "timerStop", "benchmark",
-    "order", "parStart", "parCrew", "parFinish", "parCancel", "parSkip", "maydayStart", "maydayUnit", "maydayText",
+    "order", "parStart", "parCrew", "parFinish", "accounted", "parCancel", "parSkip", "maydayStart", "maydayUnit", "maydayText",
     "maydayStep", "maydayClear", "maydayCancel", "ack", "note", "clock", "undo",
   ];
   const start = { id: "a", n: 0, t: 1000, type: "start", name: "Fire", units: [unit("E31")] };
@@ -336,6 +460,7 @@ test("random use never breaks the board", () => {
       () => app.log("parStart", { parId: `p${++par}`, unitIds: parCrews(board()).map((u) => u.id) }),
       () => app.log("parCrew", { parId: `p${par}`, unitId: pick(units), ok: pick([true, false, null]) }),
       () => app.log("parFinish", { parId: `p${par}` }),
+      () => app.log("accounted", { unitId: pick(units) }),
       () => app.log("maydayStart", { maydayId: `m${++mayday}` }),
       () => app.log("maydayStep", { maydayId: `m${mayday}`, key: "rit", on: true }),
       () => app.log("maydayClear", { maydayId: `m${mayday}` }),

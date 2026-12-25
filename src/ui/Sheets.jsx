@@ -8,6 +8,7 @@ import {
   crewTimer,
   crewsOnTask,
   isRunning,
+  missingCrews,
   openTasks,
   parCrews,
   parStatus,
@@ -487,6 +488,7 @@ function ParSheet({ s, store, ticker, close, actions, setSheet }) {
           {due ? `Due now: ${due.reason}.` : nextAt ? `Next one is due at ${formatClock(nextAt)}.` : "The clock reminder is off."}{" "}
           {crews.length ? `${crews.length} ${crews.length === 1 ? "crew" : "crews"} to call.` : "No crew has an assignment yet."}
         </p>
+        <StillMissing s={s} />
         <button type="button" className="btn go wide" onClick={() => actions.startPar(due?.reason ?? "")}>
           Start PAR
         </button>
@@ -541,6 +543,7 @@ function ParSheet({ s, store, ticker, close, actions, setSheet }) {
               <div>
                 <b>{c.name}</b>
                 <span>{cardWords(s, cardOfUnit(s, c.id)) || (isRunning(c) ? "Timer still running" : "")}</span>
+                {s.missing[c.id] && <span className="no-par">No PAR since {formatClock(s.missing[c.id].since)}</span>}
               </div>
               <button type="button" className="btn no" aria-pressed={ok === false} onClick={() => answer(c.id, ok === false ? null : false)}>
                 No answer
@@ -563,6 +566,16 @@ function ParSheet({ s, store, ticker, close, actions, setSheet }) {
         + Add a crew that isn't listed
       </button>
     </Sheet>
+  );
+}
+
+function StillMissing({ s }) {
+  const crews = missingCrews(s);
+  if (!crews.length) return null;
+  return (
+    <p className="warn">
+      <b>Not accounted for: {crews.map((c) => `${c.name} (since ${formatClock(c.since)})`).join(", ")}.</b>
+    </p>
   );
 }
 
@@ -590,7 +603,7 @@ function LastPars({ s }) {
 function MaydaySheet({ s, store, ticker, mayday, actions, setSheet, close }) {
   const over = mayday.clearedAt || mayday.cancelledAt;
   const log = (type, data) => store.log(type, { maydayId: mayday.id, ...data });
-  const assigned = s.unitOrder.map((id) => s.units[id]).filter((u) => u.status === "assigned" || isRunning(u));
+  const assigned = s.unitOrder.map((id) => s.units[id]).filter((u) => u.status === "assigned" || isRunning(u) || s.missing[u.id]);
   if (over) {
     return (
       <Sheet title="MAYDAY" onClose={close}>
@@ -673,6 +686,7 @@ function EndSheet({ s, store, close }) {
   const still = s.unitOrder.map((id) => s.units[id]).filter(isRunning);
   return (
     <Sheet title="End this incident?" onClose={close}>
+      <StillMissing s={s} />
       {still.length > 0 && (
         <p className="warn">
           <b>Timers are still running for {still.map((u) => u.name).join(", ")}.</b>
