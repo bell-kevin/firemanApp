@@ -4,6 +4,7 @@ import { createStorage } from "./core/storage.js";
 import { createStore } from "./core/store.js";
 import { startListeningForTaps } from "./platform/alarm.js";
 import { keepAwake } from "./platform/awake.js";
+import { keepOfflineCopy } from "./platform/offline.js";
 import { createTicker } from "./platform/ticker.js";
 import "./style.css";
 import { Board } from "./ui/Board.jsx";
@@ -34,6 +35,10 @@ function openStorage() {
 const store = createStore({ storage: openStorage() });
 const ticker = createTicker(store);
 startListeningForTaps();
+keepOfflineCopy(() => {
+  const s = store.getView().incident;
+  return Boolean(s && !s.endedAt);
+});
 navigator.storage?.persist?.().catch(() => {}); // Ask the browser not to clear the logs.
 
 function App() {

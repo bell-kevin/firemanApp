@@ -29,6 +29,17 @@ screen or a restart doesn't lose the incident, and the timers are still right.
 - Nothing is sent anywhere, so two phones don't share a board.
 - An iPhone can clear a website's saved data after a week without a visit. Share the logs you want to keep.
 
+## Install it
+
+Open it once with a signal and wait for "Saved on this device" on the first screen.
+After that it opens with no signal.
+
+- **Android and computers:** tap Install on the first screen.
+- **iPhone and iPad:** in Safari, tap Share, then Add to Home Screen. Do that before you add your crews, because the installed app starts empty.
+
+A newer version never takes over during an incident. It waits until you open the app
+with no incident on.
+
 ## Set it to your department's rules
 
 PAR interval, crew timer alert, elapsed time marks and the assignment list are in

@@ -1,9 +1,37 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { APP_TITLE } from "../core/constants.js";
 import { newId } from "../core/store.js";
 import { formatClock, formatDate, formatElapsed } from "../core/time.js";
+import { isApple, isInstalled, offlineState, onOfflineChange } from "../platform/offline.js";
 import { CrewForm, Sheet } from "./common.jsx";
 import { SettingsForm } from "./Settings.jsx";
+
+// Whether the app will open at a fire with no signal, and how to install it.
+function Ready() {
+  const { saved, update, install } = useSyncExternalStore(onOfflineChange, offlineState);
+  return (
+    <div className="ready-line">
+      <p>
+        {saved
+          ? "✓ Saved on this device: it opens with no signal."
+          : "Not saved on this device yet. Keep it open with a signal for a moment."}
+      </p>
+      {install && !isInstalled() && (
+        <button type="button" className="btn small" onClick={install}>
+          Install
+        </button>
+      )}
+      {update && (
+        <button type="button" className="btn small go" onClick={update}>
+          Use the newer version
+        </button>
+      )}
+      {isApple() && !isInstalled() && (
+        <p>To install it, tap Share, then Add to Home Screen. Do that before you add your crews, because the installed app starts empty.</p>
+      )}
+    </div>
+  );
+}
 
 export function Start({ store, view }) {
   const [name, setName] = useState("");
@@ -20,6 +48,8 @@ export function Start({ store, view }) {
         <b>This is an aid, not an accountability system.</b> Keep using your department's own tags, boards and radio
         procedures. A phone can break, lock or run out of battery.
       </p>
+
+      <Ready />
 
       <section className="start-box" aria-label="New incident">
         <h2>New incident</h2>
