@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { crewTimer, dueAlerts } from "../src/core/incident.js";
 import { buildReport, reportFileName } from "../src/core/report.js";
-import { createStorage } from "../src/core/storage.js";
+import { createStorage, openStorage } from "../src/core/storage.js";
+import { createStore } from "../src/core/store.js";
 import { MIN, T0, fakeArea, fakePhone, putToWork, startedApp, unit } from "./helpers.js";
 
 test("closing the app and opening it later loses nothing, and the timers are right", () => {
@@ -110,6 +111,34 @@ test("a phone that can't save says so, keeps the board, and saves later", () => 
   const s = phone.openApp().getView().incident;
   assert.equal(s.log.at(-2).text, "while full");
   assert.ok(s.units.E31.timer);
+});
+
+test("a browser that can't save says so before an incident starts", () => {
+  const blocked = createStore({
+    storage: openStorage(() => {
+      throw new Error("SecurityError"); // what a browser with storage turned off does
+    }, {}),
+  });
+  assert.equal(blocked.getView().saveProblem, true);
+  blocked.start({ units: [] });
+  assert.ok(blocked.getView().incident); // the worksheet still works
+  assert.equal(blocked.getView().saveProblem, true);
+
+  const fine = createStore({ storage: openStorage(() => fakeArea(), {}) });
+  assert.equal(fine.getView().saveProblem, false);
+});
+
+test("a full phone still shows the incident that is on it, and saves again when it can", () => {
+  const { app, phone } = startedApp();
+  app.log("note", { text: "before it was full" });
+  phone.area.full = true;
+  const again = createStore({ storage: openStorage(() => phone.area, {}) });
+  assert.equal(again.getView().saveProblem, true);
+  assert.equal(again.getView().incident.log.at(-1).text, "before it was full");
+  phone.area.full = false;
+  again.log("note", { text: "after" });
+  assert.equal(again.getView().saveProblem, false);
+  assert.equal(phone.openApp().getView().incident.log.at(-1).text, "after");
 });
 
 test("an incident open in two tabs stays one incident", () => {
